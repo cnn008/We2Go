@@ -1,0 +1,7 @@
+{
+  "name": "Copy of We2Go Travel",
+  "description": "Nền tảng du lịch thông minh tích hợp AI để lên kế hoạch, tìm kiếm khách sạn và vé máy bay.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

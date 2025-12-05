@@ -1,6 +1,7 @@
 
 import { TravelPlanRequest, AIResponse, GroundingChunk } from '../types';
 import { getWeather } from './weatherService';
+import { userService } from './userService';
 
  
 
@@ -226,6 +227,17 @@ export const generateDestinationReview = async (
     category: string = 'destination',
     onStreamUpdate?: (text: string) => void
 ): Promise<string> => {
+    // Check credit
+    const hasCredit = await userService.checkAndDeductCredit();
+    if (!hasCredit) {
+        const errorMsg = "⚠️ **HẾT LƯỢT TRA CỨU MIỄN PHÍ**\n\nBạn đã sử dụng hết 5 lượt tra cứu miễn phí hôm nay hoặc chưa đăng nhập.\n\n👉 Vui lòng **Đăng nhập** hoặc **Nâng cấp gói Plus** để tiếp tục.";
+        if (onStreamUpdate) onStreamUpdate(errorMsg);
+        return errorMsg;
+    }
+
+    // Log history
+    userService.logSearchHistory(destinationName, category).catch(console.error);
+
     try {
         const weatherLocation = await resolveCityForWeather(destinationName);
         const weather = await getWeather(weatherLocation);

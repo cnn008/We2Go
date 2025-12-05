@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { userService, UserProfile, SearchHistoryItem } from '../services/userService';
 import { 
   Map, LayoutDashboard, History, Heart, Calendar, Settings, 
   PanelLeft, PanelLeftClose, Search, Bell, Sparkles, MapPin, 
-  Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft
+  Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy
 } from 'lucide-react';
 
 interface Props {
@@ -15,7 +16,13 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isSidebarOpen, setSidebarOpen] = useState(true);
   const [user, setUser] = useState<{name: string, email: string, avatar: string | null} | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [history, setHistory] = useState<SearchHistoryItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
   
+  // Subscription Modal State
+  const [isSubscribeOpen, setSubscribeOpen] = useState(false);
+
   // Form state for settings
   const [profileForm, setProfileForm] = useState({
     name: '',
@@ -41,10 +48,24 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
             address: meta.address || '',
             phone: meta.phone || ''
         });
+        
+        // Fetch Profile from DB
+        const userProfile = await userService.getProfile();
+        if (userProfile) setProfile(userProfile);
+        
+        // Fetch History
+        loadHistory();
       }
     };
     init();
   }, []);
+
+  const loadHistory = async () => {
+      setLoadingHistory(true);
+      const data = await userService.getSearchHistory();
+      setHistory(data);
+      setLoadingHistory(false);
+  };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -53,7 +74,6 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    // In a real app, we would update Supabase user metadata here
     const { error } = await supabase.auth.updateUser({
         data: {
             name: profileForm.name,
@@ -70,6 +90,23 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
     }
   };
 
+  // Payment Logic
+  const handlePaymentSuccess = async () => {
+      // In a real app, this should be triggered by a webhook or admin approval
+      // For this demo, we simulate a successful upgrade
+      if (confirm("Xác nhận bạn đã chuyển khoản thành công?")) {
+          const success = await userService.confirmPaymentAndUpgrade();
+          if (success) {
+              alert("Nâng cấp thành công! Bạn đã nhận được 100 Credit.");
+              const updatedProfile = await userService.getProfile();
+              if (updatedProfile) setProfile(updatedProfile);
+              setSubscribeOpen(false);
+          } else {
+              alert("Có lỗi xảy ra khi cập nhật tài khoản.");
+          }
+      }
+  };
+
   const SidebarItem = ({ icon: IconComp, label, active, onClick }: any) => (
     <div 
         onClick={onClick}
@@ -81,71 +118,59 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
     </div>
   );
 
-  const MOCK_STATS = [
-    { label: 'Địa điểm đã lưu', value: '24', icon: Bookmark, color: 'text-blue-600 bg-blue-50', trend: '+2 mới' },
-    { label: 'Chuyến đi sắp tới', value: '03', icon: Plane, color: 'text-emerald-600 bg-emerald-50', trend: 'Tháng tới' },
-    { label: 'Đánh giá đã viết', value: '12', icon: Star, color: 'text-yellow-600 bg-yellow-50', trend: '+1 tuần này' },
-    { label: 'Voucher ưu đãi', value: '05', icon: Ticket, color: 'text-purple-600 bg-purple-50', trend: 'Hết hạn sớm' },
-  ];
-
-  const MOCK_HISTORY = [
-    { id: 1, type: 'destination', title: 'Vịnh Hạ Long, Quảng Ninh', date: 'Vừa xong', image: 'https://images.unsplash.com/photo-1506665531195-3566af2b4dfa?auto=format&fit=crop&w=100&q=80', status: 'Đã lưu' },
-    { id: 2, type: 'hotel', title: 'InterContinental Danang', date: '2 giờ trước', image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=100&q=80', status: 'Đã xem' },
-    { id: 3, type: 'food', title: 'Nhà hàng Madame Lân', date: '5 giờ trước', image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=100&q=80', status: 'Đặt bàn' },
-    { id: 4, type: 'destination', title: 'Phố Cổ Hội An', date: 'Hôm qua', image: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=100&q=80', status: 'Đã lưu' },
-    { id: 5, type: 'hotel', title: 'Hotel de la Coupole - MGallery', date: 'Hôm qua', image: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=100&q=80', status: 'Đã xem' },
-  ];
-
-  const StatCard = ({ stat }: any) => (
+  const StatCard = ({ label, value, icon: Icon, color, trend }: any) => (
     <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300">
         <div className="flex justify-between items-start">
-            <div className={`p-3 rounded-xl ${stat.color}`}>
-                <stat.icon size={24} />
+            <div className={`p-3 rounded-xl ${color}`}>
+                <Icon size={24} />
             </div>
-            <span className="text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-500 border border-gray-100">
-                {stat.trend}
-            </span>
+            {trend && (
+                <span className="text-xs font-medium px-2 py-1 rounded-full bg-gray-100 text-gray-500 border border-gray-100">
+                    {trend}
+                </span>
+            )}
         </div>
         <div className="mt-4">
-            <h3 className="text-3xl font-bold text-gray-900">{stat.value}</h3>
-            <p className="text-sm text-gray-500 mt-1">{stat.label}</p>
+            <h3 className="text-3xl font-bold text-gray-900">{value}</h3>
+            <p className="text-sm text-gray-500 mt-1">{label}</p>
         </div>
     </div>
   );
 
-  const HistoryRow = ({ item }: any) => {
-    const getBadgeColor = (type: string) => {
-        switch(type) {
+  const HistoryRow = ({ item }: { item: SearchHistoryItem }) => {
+    const getBadgeColor = (cat: string) => {
+        switch(cat) {
             case 'destination': return 'bg-blue-50 text-blue-600 border-blue-100';
             case 'hotel': return 'bg-purple-50 text-purple-600 border-purple-100';
-            case 'food': return 'bg-orange-50 text-orange-600 border-orange-100';
+            case 'restaurant': return 'bg-orange-50 text-orange-600 border-orange-100';
             default: return 'bg-gray-50 text-gray-500';
         }
     };
 
-    const getTypeLabel = (type: string) => {
-        switch(type) {
+    const getTypeLabel = (cat: string) => {
+        switch(cat) {
             case 'destination': return 'Địa điểm';
             case 'hotel': return 'Khách sạn';
-            case 'food': return 'Ăn uống';
+            case 'restaurant': return 'Nhà hàng';
             default: return 'Khác';
         }
     };
 
     return (
         <div className="flex items-center gap-4 p-4 rounded-xl hover:bg-gray-50 transition-all border border-transparent hover:border-gray-100 group cursor-pointer">
-            <img src={item.image} alt={item.title} className="w-16 h-16 rounded-lg object-cover shadow-sm" />
+            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${getBadgeColor(item.category)}`}>
+                 <Search size={20} />
+            </div>
             <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                    <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded border ${getBadgeColor(item.type)}`}>
-                        {getTypeLabel(item.type)}
+                    <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded border ${getBadgeColor(item.category)}`}>
+                        {getTypeLabel(item.category)}
                     </span>
                     <span className="text-xs text-gray-400 flex items-center gap-1">
-                        <Clock size={10} /> {item.date}
+                        <Clock size={10} /> {new Date(item.created_at).toLocaleDateString('vi-VN')}
                     </span>
                 </div>
-                <h4 className="text-gray-900 font-medium truncate group-hover:text-indigo-600 transition-colors">{item.title}</h4>
-                <p className="text-xs text-gray-500 mt-0.5">{item.status}</p>
+                <h4 className="text-gray-900 font-medium truncate group-hover:text-indigo-600 transition-colors">{item.query}</h4>
             </div>
             <button className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors">
                 <MoreHorizontal size={18} />
@@ -153,6 +178,7 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
         </div>
     );
   };
+
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50 text-gray-900 font-sans selection:bg-indigo-500/30 fixed inset-0 z-50">
@@ -171,6 +197,29 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                     <div className="h-px bg-gray-200 mx-2"></div>
                 </div>
                 <SidebarItem icon={Settings} label="Cài đặt" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
+                
+                {/* Credit Info Box */}
+                <div className="mt-6 mx-2 p-4 bg-indigo-50 rounded-xl border border-indigo-100">
+                    <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold text-indigo-900 uppercase">Gói thành viên</span>
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded ${profile?.subscription_tier === 'plus' ? 'bg-yellow-400 text-yellow-900' : 'bg-gray-200 text-gray-600'}`}>
+                            {profile?.subscription_tier === 'plus' ? 'PLUS' : 'FREE'}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-indigo-700 mb-3">
+                        <Sparkles size={16} />
+                        <span className="font-bold text-lg">{((profile?.daily_credits || 0) + (profile?.extra_credits || 0))} Credit</span>
+                    </div>
+                    <button 
+                        onClick={() => setSubscribeOpen(true)}
+                        className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center justify-center gap-2"
+                    >
+                        <CreditCard size={14} /> Nạp Credit
+                    </button>
+                    <p className="text-[10px] text-indigo-400 mt-2 text-center">
+                        {profile?.daily_credits}/5 miễn phí hôm nay
+                    </p>
+                </div>
             </div>
 
             <div className="p-4 border-t border-gray-200">
@@ -245,16 +294,49 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                     {activeTab === 'dashboard' && (
                         <>
                             {/* Welcome Section */}
-                            <div>
-                                <h1 className="text-3xl font-bold text-gray-900 mb-2">Xin chào, {user?.name}! 👋</h1>
-                                <p className="text-gray-500">Bạn đã sẵn sàng cho chuyến phiêu lưu tiếp theo chưa?</p>
+                            <div className="flex justify-between items-end">
+                                <div>
+                                    <h1 className="text-3xl font-bold text-gray-900 mb-2">Xin chào, {user?.name}! 👋</h1>
+                                    <p className="text-gray-500">Bạn đã sẵn sàng cho chuyến phiêu lưu tiếp theo chưa?</p>
+                                </div>
+                                <button 
+                                    onClick={() => setSubscribeOpen(true)}
+                                    className="hidden md:flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 transition-all transform hover:-translate-y-0.5"
+                                >
+                                    <Sparkles size={18} /> Nâng cấp tài khoản
+                                </button>
                             </div>
 
                             {/* Stats Grid */}
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                {MOCK_STATS.map((stat, idx) => (
-                                    <StatCard key={idx} stat={stat} />
-                                ))}
+                                <StatCard 
+                                    label="Credit khả dụng" 
+                                    value={(profile?.daily_credits || 0) + (profile?.extra_credits || 0)} 
+                                    icon={Sparkles} 
+                                    color="text-yellow-600 bg-yellow-50" 
+                                    trend={`${profile?.daily_credits}/5 Free`} 
+                                />
+                                <StatCard 
+                                    label="Địa điểm đã lưu" 
+                                    value="24" 
+                                    icon={Bookmark} 
+                                    color="text-blue-600 bg-blue-50" 
+                                    trend="+2 mới" 
+                                />
+                                <StatCard 
+                                    label="Lịch sử tra cứu" 
+                                    value={history.length} 
+                                    icon={History} 
+                                    color="text-purple-600 bg-purple-50" 
+                                    trend="Gần đây" 
+                                />
+                                <StatCard 
+                                    label="Hạng thành viên" 
+                                    value={profile?.subscription_tier === 'plus' ? 'PLUS' : 'FREE'} 
+                                    icon={Star} 
+                                    color={profile?.subscription_tier === 'plus' ? 'text-yellow-600 bg-yellow-100' : 'text-gray-600 bg-gray-100'}
+                                    trend={profile?.subscription_tier === 'plus' ? 'Vip' : 'Cơ bản'} 
+                                />
                             </div>
 
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -265,15 +347,21 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                             <History size={20} className="text-indigo-600" />
                                             Lịch sử tra cứu gần đây
                                         </h2>
-                                        <button className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">Xem tất cả</button>
+                                        <button onClick={() => setActiveTab('history')} className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">Xem tất cả</button>
                                     </div>
                                     
-                                    <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
-                                        <div className="divide-y divide-gray-100">
-                                            {MOCK_HISTORY.map((item) => (
-                                                <HistoryRow key={item.id} item={item} />
-                                            ))}
-                                        </div>
+                                    <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm min-h-[200px]">
+                                        {loadingHistory ? (
+                                            <div className="p-8 text-center text-gray-500">Đang tải lịch sử...</div>
+                                        ) : history.length > 0 ? (
+                                            <div className="divide-y divide-gray-100">
+                                                {history.slice(0, 5).map((item) => (
+                                                    <HistoryRow key={item.id} item={item} />
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="p-8 text-center text-gray-500">Chưa có lịch sử tra cứu nào.</div>
+                                        )}
                                     </div>
                                 </div>
 
@@ -323,6 +411,27 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                 </div>
                             </div>
                         </>
+                    )}
+
+                    {activeTab === 'history' && (
+                        <div className="space-y-6">
+                             <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                                <History size={24} className="text-indigo-600" /> Tất cả lịch sử tra cứu
+                            </h2>
+                            <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
+                                {loadingHistory ? (
+                                    <div className="p-8 text-center text-gray-500">Đang tải lịch sử...</div>
+                                ) : history.length > 0 ? (
+                                    <div className="divide-y divide-gray-100">
+                                        {history.map((item) => (
+                                            <HistoryRow key={item.id} item={item} />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="p-8 text-center text-gray-500">Chưa có lịch sử tra cứu nào.</div>
+                                )}
+                            </div>
+                        </div>
                     )}
 
                     {activeTab === 'settings' && (
@@ -412,6 +521,110 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                 </div>
             </div>
         </main>
+
+        {/* Subscription Modal */}
+        {isSubscribeOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+                <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col md:flex-row max-h-[90vh]">
+                    
+                    {/* Left: Info */}
+                    <div className="p-8 md:w-1/2 bg-gradient-to-br from-indigo-900 to-purple-900 text-white flex flex-col justify-between relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+                        
+                        <div>
+                            <div className="flex items-center gap-2 mb-6">
+                                <span className="bg-white/20 p-1.5 rounded-lg backdrop-blur-sm">
+                                    <Sparkles className="w-5 h-5" />
+                                </span>
+                                <span className="font-bold tracking-wider text-sm opacity-80">WE2GO PLUS</span>
+                            </div>
+                            
+                            <h2 className="text-3xl font-bold mb-4 leading-tight">Nâng cấp trải nghiệm du lịch của bạn</h2>
+                            <p className="text-indigo-100 mb-8">Mở khóa toàn bộ tính năng và không giới hạn lượt tra cứu với gói Plus.</p>
+                            
+                            <ul className="space-y-4">
+                                <li className="flex items-center gap-3">
+                                    <div className="bg-green-500/20 p-1 rounded-full">
+                                        <CheckCircle className="w-4 h-4 text-green-400" />
+                                    </div>
+                                    <span>100 Credit tra cứu mỗi tháng</span>
+                                </li>
+                                <li className="flex items-center gap-3">
+                                    <div className="bg-green-500/20 p-1 rounded-full">
+                                        <CheckCircle className="w-4 h-4 text-green-400" />
+                                    </div>
+                                    <span>Vẫn nhận 5 Credit miễn phí hàng ngày</span>
+                                </li>
+                                <li className="flex items-center gap-3">
+                                    <div className="bg-green-500/20 p-1 rounded-full">
+                                        <CheckCircle className="w-4 h-4 text-green-400" />
+                                    </div>
+                                    <span>Ưu tiên hỗ trợ và tính năng mới</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div className="mt-8 pt-8 border-t border-white/10">
+                            <div className="text-sm opacity-60 mb-1">Giá gói</div>
+                            <div className="flex items-end gap-2">
+                                <span className="text-4xl font-bold">20.000đ</span>
+                                <span className="text-lg opacity-80 mb-1">/ tháng</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Right: Payment */}
+                    <div className="p-8 md:w-1/2 bg-white overflow-y-auto">
+                        <div className="flex justify-between items-center mb-6">
+                            <h3 className="text-xl font-bold text-gray-900">Thanh toán qua QR</h3>
+                            <button onClick={() => setSubscribeOpen(false)} className="p-2 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div className="flex flex-col items-center">
+                            <div className="bg-white p-4 rounded-2xl shadow-lg border border-gray-100 mb-6">
+                                {/* VietQR Quick Link */}
+                                <img 
+                                    src={`https://img.vietqr.io/image/BIDV-8840439740-compact.png?amount=20000&addInfo=${encodeURIComponent(user?.name || 'We2Go User')}`}
+                                    alt="VietQR Payment" 
+                                    className="w-64 h-64 object-contain"
+                                />
+                            </div>
+                            
+                            <p className="text-center text-sm text-gray-500 mb-6 px-4">
+                                Mở ứng dụng ngân hàng của bạn và quét mã QR trên để thanh toán. Nội dung chuyển khoản đã được tự động điền.
+                            </p>
+
+                            <div className="w-full space-y-3">
+                                <div className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                    <span className="text-sm text-gray-500">Ngân hàng</span>
+                                    <span className="font-medium text-gray-900">BIDV</span>
+                                </div>
+                                <div className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                    <span className="text-sm text-gray-500">Số tài khoản</span>
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-medium text-gray-900">8840439740</span>
+                                        <Copy size={14} className="text-gray-400 cursor-pointer hover:text-indigo-600" />
+                                    </div>
+                                </div>
+                                <div className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                    <span className="text-sm text-gray-500">Chủ tài khoản</span>
+                                    <span className="font-medium text-gray-900">NGUYEN NGUYEN CHUONG</span>
+                                </div>
+                            </div>
+
+                            <button 
+                                onClick={handlePaymentSuccess}
+                                className="w-full mt-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/20 transition-all transform active:scale-95"
+                            >
+                                Tôi đã chuyển khoản
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        )}
     </div>
   );
 };

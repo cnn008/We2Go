@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import DestinationCard from './components/DestinationCard';
 import AIPlanner from './components/AIPlanner';
 import Footer from './components/Footer';
 import ReviewPage from './components/ReviewPage';
+import UserDashboard from './components/UserDashboard';
 import { ViewState, Destination } from './types';
 import { POPULAR_DESTINATIONS } from './constants';
 
@@ -15,11 +16,33 @@ interface ReviewTarget {
   rating?: number;
   reviews?: number;
   location?: string;
+  category?: string; // destination, hotel, restaurant
 }
 
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<ViewState>(ViewState.HOME);
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
+
+  useEffect(() => {
+    const path = window.location.pathname;
+    if (path === '/dashboard') setCurrentView(ViewState.USER);
+    else if (path === '/planner') setCurrentView(ViewState.PLANNER);
+    else setCurrentView(ViewState.HOME);
+    const onPop = () => {
+      const p = window.location.pathname;
+      if (p === '/dashboard') setCurrentView(ViewState.USER);
+      else if (p === '/planner') setCurrentView(ViewState.PLANNER);
+      else setCurrentView(ViewState.HOME);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigate = (view: ViewState) => {
+    setCurrentView(view);
+    const url = view === ViewState.USER ? '/dashboard' : view === ViewState.PLANNER ? '/planner' : '/';
+    window.history.pushState({}, '', url);
+  };
 
   // Handler when clicking a card
   const handleDestinationClick = (dest: Destination) => {
@@ -28,15 +51,17 @@ const App: React.FC = () => {
       imageUrl: dest.imageUrl,
       rating: dest.rating,
       reviews: dest.reviews,
-      location: dest.location
+      location: dest.location,
+      category: 'destination'
     });
     setCurrentView(ViewState.REVIEW);
   };
 
   // Handler when using the Search Bar (Tra cứu)
-  const handleSearch = (location: string) => {
+  const handleSearch = (location: string, category: string = 'destination') => {
     setReviewTarget({
       name: location,
+      category: category
       // No image or extra details for custom search initially
     });
     setCurrentView(ViewState.REVIEW);
@@ -44,8 +69,8 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col font-sans">
-      {currentView !== ViewState.REVIEW && (
-        <Navbar currentView={currentView} onChangeView={setCurrentView} />
+      {currentView !== ViewState.REVIEW && currentView !== ViewState.USER && (
+        <Navbar currentView={currentView} onChangeView={navigate} />
       )}
 
       <main className="flex-grow">
@@ -104,7 +129,7 @@ const App: React.FC = () => {
                           ))}
                        </ul>
                        <button 
-                          onClick={() => setCurrentView(ViewState.PLANNER)}
+                          onClick={() => navigate(ViewState.PLANNER)}
                           className="bg-brand-600 text-white px-8 py-4 rounded-xl font-bold shadow-lg hover:bg-brand-700 transition-all"
                        >
                           Thử ngay bây giờ
@@ -117,7 +142,7 @@ const App: React.FC = () => {
         )}
 
         {currentView === ViewState.PLANNER && (
-          <AIPlanner onBack={() => setCurrentView(ViewState.HOME)} />
+          <AIPlanner onBack={() => navigate(ViewState.HOME)} />
         )}
 
         {currentView === ViewState.REVIEW && reviewTarget && (
@@ -127,8 +152,13 @@ const App: React.FC = () => {
             rating={reviewTarget.rating}
             reviews={reviewTarget.reviews}
             locationInfo={reviewTarget.location}
-            onBack={() => setCurrentView(ViewState.HOME)} 
+            category={reviewTarget.category || 'destination'}
+            onBack={() => navigate(ViewState.HOME)} 
           />
+        )}
+
+        {currentView === ViewState.USER && (
+          <UserDashboard onBack={() => navigate(ViewState.HOME)} onSearch={handleSearch} />
         )}
       </main>
 

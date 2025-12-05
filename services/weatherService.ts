@@ -25,6 +25,10 @@ export const getWeather = async (location: string): Promise<WeatherInfo | null> 
 
     const data = await response.json();
     
+    if (!data || !data.main) {
+      return null;
+    }
+
     return {
       temp: Math.round(data.main.temp),
       description: data.weather[0]?.description,
@@ -47,6 +51,11 @@ export const getForecast = async (location: string): Promise<DailyForecast[]> =>
     }
 
     const data = await response.json();
+    
+    if (!data || !data.list || !Array.isArray(data.list)) {
+      return [];
+    }
+
     const list = data.list;
     const dailyForecasts: DailyForecast[] = [];
     const processedDates = new Set();

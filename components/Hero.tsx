@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { Search, MapPin } from 'lucide-react';
+import { Search, MapPin, Building2, UtensilsCrossed, Map } from 'lucide-react';
 
 interface HeroProps {
-  onSearch: (location: string) => void;
+  onSearch: (location: string, category: string) => void;
 }
 
 const Hero: React.FC<HeroProps> = ({ onSearch }) => {
   const [location, setLocation] = useState('');
+  const [category, setCategory] = useState('destination'); // destination, hotel, restaurant
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
@@ -16,9 +17,15 @@ const Hero: React.FC<HeroProps> = ({ onSearch }) => {
 
   const handleSearch = () => {
     if (location.trim()) {
-      onSearch(location);
+      onSearch(location, category);
     }
   };
+
+  const categories = [
+    { id: 'destination', label: 'Địa danh', icon: Map },
+    { id: 'hotel', label: 'Khách sạn', icon: Building2 },
+    { id: 'restaurant', label: 'Nhà hàng', icon: UtensilsCrossed },
+  ];
 
   return (
     <div className="relative h-[85vh] w-full flex items-center justify-center overflow-hidden">
@@ -43,6 +50,23 @@ const Hero: React.FC<HeroProps> = ({ onSearch }) => {
         </p>
 
         {/* Main Search Bar - Simplified */}
+        <div className="max-w-3xl mx-auto mb-4 flex gap-2 justify-center">
+            {categories.map((cat) => (
+                <button
+                    key={cat.id}
+                    onClick={() => setCategory(cat.id)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                        category === cat.id 
+                        ? 'bg-white text-brand-600 shadow-lg' 
+                        : 'bg-black/30 text-white hover:bg-black/40 backdrop-blur-sm'
+                    }`}
+                >
+                    <cat.icon size={16} />
+                    {cat.label}
+                </button>
+            ))}
+        </div>
+
         <div className="bg-white p-2 md:p-3 rounded-2xl shadow-2xl max-w-3xl mx-auto flex flex-col md:flex-row gap-2">
           
           <div className="flex-1 relative group">

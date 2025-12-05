@@ -1,7 +1,7 @@
 
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, MapPin, Star, Loader2, Share2, Heart, Image as ImageIcon, X, Maximize2, Cloud, Wind, Droplets, Calendar } from 'lucide-react';
-import { generateDestinationReview, generateDestinationImage } from '../services/geminiService';
+import React, { useEffect, useState, useMemo } from 'react';
+import { ArrowLeft, MapPin, Star, Loader2, Share2, Heart, Image as ImageIcon, X, Maximize2, Cloud, Wind, Droplets, Calendar, Send, MessageSquare } from 'lucide-react';
+import { generateDestinationReview, generateDestinationImage, resolveCityForWeather, continueDestinationChat } from '../services/geminiService';
 import { getForecast, DailyForecast, getWeather, WeatherInfo } from '../services/weatherService';
 import ReactMarkdown from 'react-markdown';
 
@@ -11,8 +11,52 @@ interface ReviewPageProps {
   rating?: number;
   reviews?: number;
   locationInfo?: string;
+  category?: string;
   onBack: () => void;
 }
+
+// Helper hook for buffered text streaming
+const useBufferedStream = (text: string, speed: number = 20) => {
+  const [displayedText, setDisplayedText] = useState("");
+  const targetText = React.useRef(text);
+
+  // Update ref whenever source text changes
+  useEffect(() => {
+    targetText.current = text;
+  }, [text]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setDisplayedText((current) => {
+        if (current === targetText.current) return current;
+
+        // Calculate how many chars to append
+        const remaining = targetText.current.length - current.length;
+        if (remaining <= 0) return targetText.current;
+
+        // Adaptive speed: if far behind, move faster
+        // Base speed is 1-2 chars per tick.
+        // If > 100 chars behind, take 10% of remaining distance
+        let chunk = 1;
+        if (remaining > 200) chunk = Math.ceil(remaining * 0.2);
+        else if (remaining > 50) chunk = Math.ceil(remaining * 0.1);
+        else chunk = 2;
+
+        return targetText.current.slice(0, current.length + chunk);
+      });
+    }, speed);
+
+    return () => clearInterval(interval);
+  }, [speed]);
+
+  return displayedText;
+};
+
+// Component to isolate streaming animation re-renders
+const BufferedMarkdown = React.memo(({ content }: { content: string }) => {
+    const displayedContent = useBufferedStream(content, 20);
+    return <ReactMarkdown>{displayedContent}</ReactMarkdown>;
+});
 
 const ReviewPage: React.FC<ReviewPageProps> = ({ 
     destinationName, 
@@ -20,10 +64,13 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
     rating, 
     reviews, 
     locationInfo,
+    category = 'destination',
     onBack 
 }) => {
   const [reviewContent, setReviewContent] = useState<string>("");
   const [loadingContent, setLoadingContent] = useState(true);
+  
+  // Removed useBufferedStream call from here to prevent parent re-renders
   
   // State for image management
   const [displayImage, setDisplayImage] = useState<string | null>(imageUrl || null);
@@ -37,13 +84,96 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
   const [currentWeather, setCurrentWeather] = useState<WeatherInfo | null>(null);
   const [forecast, setForecast] = useState<DailyForecast[]>([]);
 
+  // Chat state
+  const [chatHistory, setChatHistory] = useState<{role: string, content: string}[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+
+  const handleChatSubmit = async () => {
+    if (!chatInput.trim() || chatLoading) return;
+    
+    const userMsg = chatInput.trim();
+    setChatInput("");
+    
+    // Update history locally first
+    const newHistoryWithUser = [...chatHistory, { role: 'user', content: userMsg }];
+    setChatHistory(newHistoryWithUser);
+    setChatLoading(true);
+
+    // Add placeholder for AI response
+    setChatHistory(prev => [...prev, { role: 'model', content: "" }]);
+    
+    let lastUpdate = 0;
+    try {
+        const finalResponse = await continueDestinationChat(destinationName, category, newHistoryWithUser, userMsg, reviewContent, (text) => {
+            const now = Date.now();
+            if (now - lastUpdate > 100) {
+                setChatHistory(prev => {
+                    const newHistory = [...prev];
+                    // Update the last message (which is the model's placeholder)
+                    const lastIndex = newHistory.length - 1;
+                    if (lastIndex >= 0 && newHistory[lastIndex].role === 'model') {
+                        newHistory[lastIndex] = { ...newHistory[lastIndex], content: text };
+                    }
+                    return newHistory;
+                });
+                lastUpdate = now;
+            }
+        });
+        
+        // Ensure final content is set
+        setChatHistory(prev => {
+            const newHistory = [...prev];
+            const lastIndex = newHistory.length - 1;
+            if (lastIndex >= 0 && newHistory[lastIndex].role === 'model') {
+                newHistory[lastIndex] = { ...newHistory[lastIndex], content: finalResponse };
+            }
+            return newHistory;
+        });
+    } catch (error) {
+        console.error(error);
+        setChatHistory(prev => {
+            const newHistory = [...prev];
+            const lastIndex = newHistory.length - 1;
+            if (lastIndex >= 0 && newHistory[lastIndex].role === 'model') {
+                newHistory[lastIndex] = { ...newHistory[lastIndex], content: "Xin lỗi, đã có lỗi xảy ra." };
+            }
+            return newHistory;
+        });
+    } finally {
+        setChatLoading(false);
+    }
+  };
+
   useEffect(() => {
+    // Reset chat when destination changes
+    setChatHistory([]);
+    setChatInput("");
+
     // 1. Fetch Review Text
     const fetchReview = async () => {
       setLoadingContent(true);
-      const content = await generateDestinationReview(destinationName);
-      setReviewContent(content);
-      setLoadingContent(false);
+      setReviewContent("");
+      
+      let lastUpdate = 0;
+      try {
+          const finalContent = await generateDestinationReview(destinationName, category, (text) => {
+              const now = Date.now();
+              if (now - lastUpdate > 100) { // Throttle updates to avoid excessive re-renders
+                  setReviewContent(text);
+                  lastUpdate = now;
+                  // Show content as soon as we have some text
+                  if (text.length > 5) setLoadingContent(false);
+              }
+          });
+          setReviewContent(finalContent);
+          setLoadingContent(false);
+      } catch (e: any) {
+          console.error("Error fetching review:", e);
+          setReviewContent(`⚠️ **Đã xảy ra lỗi:** ${e.message || "Không thể tải bài viết lúc này."}`);
+      } finally {
+          setLoadingContent(false);
+      }
     };
 
     // 2. Fetch Image if not provided
@@ -68,47 +198,33 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
 
     // 3. Fetch Weather Data
     const fetchWeatherData = async () => {
-      const current = await getWeather(destinationName);
+      // Resolve city name using AI first to handle landmarks/attractions
+      let weatherLocation = await resolveCityForWeather(destinationName);
+      
+      let current = await getWeather(weatherLocation);
+      
+      // If failed and location doesn't seem to have country code, try appending Vietnam
+      if (!current && !weatherLocation.includes(',')) {
+          const retryLocation = `${weatherLocation}, Vietnam`;
+          current = await getWeather(retryLocation);
+          if (current) {
+              weatherLocation = retryLocation; // Use this for forecast too
+          }
+      }
+
       setCurrentWeather(current);
       
-      const daily = await getForecast(destinationName);
+      const daily = await getForecast(weatherLocation);
       setForecast(daily);
     };
 
     fetchReview();
     fetchImage();
     fetchWeatherData();
-  }, [destinationName, imageUrl]);
+  }, [destinationName, imageUrl, category]);
 
-  return (
-    <div className="min-h-screen bg-white">
-      {/* Lightbox Modal */}
-      {isLightboxOpen && displayImage && (
-        <div 
-          className="fixed inset-0 z-[60] bg-black bg-opacity-95 flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => setIsLightboxOpen(false)}
-        >
-          <button 
-            className="absolute top-6 right-6 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors"
-            onClick={() => setIsLightboxOpen(false)}
-          >
-            <X className="w-8 h-8" />
-          </button>
-          <img 
-            src={displayImage} 
-            alt={destinationName} 
-            className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
-            onClick={(e) => e.stopPropagation()} // Prevent closing when clicking image
-          />
-          <div className="absolute bottom-6 left-0 w-full text-center text-white/80 text-sm font-medium">
-            {destinationName}
-          </div>
-        </div>
-      )}
-
-      {/* Hero Header with Dynamic Image */}
+  const heroSection = useMemo(() => (
       <div className="relative h-[50vh] w-full bg-gray-900 overflow-hidden group">
-        
         {loadingImage ? (
              <div className="w-full h-full flex flex-col items-center justify-center text-white/80">
                  <Loader2 className="w-10 h-10 animate-spin mb-2" />
@@ -170,51 +286,10 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
             </div>
         </div>
       </div>
+  ), [loadingImage, displayImage, destinationName, locationInfo, rating, reviews, imageLoaded, onBack]);
 
-      {/* Content Grid */}
-      <div className="max-w-7xl mx-auto px-4 py-12 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            
-            {/* Left Column: AI Content */}
-            <div className="lg:col-span-2">
-                <div className="bg-white rounded-3xl shadow-xl p-8 md:p-10 border border-gray-100 h-full">
-                    <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
-                        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                            <Share2 className="w-6 h-6 text-brand-500" />
-                            Thông tin từ AI
-                        </h2>
-                        <button className="p-2 rounded-full border border-gray-200 hover:bg-pink-50 text-pink-500 transition-colors">
-                            <Heart className="w-5 h-5" />
-                        </button>
-                    </div>
-
-                    {loadingContent ? (
-                        <div className="flex flex-col items-center justify-center py-20 text-gray-500">
-                            <Loader2 className="w-12 h-12 text-brand-500 animate-spin mb-4" />
-                            <p className="animate-pulse">Đang tổng hợp thông tin thời tiết và viết bài review...</p>
-                        </div>
-                    ) : (
-                        <div className="prose prose-lg prose-blue max-w-none prose-headings:font-serif prose-img:rounded-xl text-gray-600">
-                            <ReactMarkdown>{reviewContent}</ReactMarkdown>
-                        </div>
-                    )}
-
-                    <div className="mt-12 p-6 bg-brand-50 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
-                        <div>
-                            <h3 className="text-xl font-bold text-brand-900 mb-1">Bạn muốn đến đây?</h3>
-                            <p className="text-brand-700">We2Go có thể giúp bạn lên lịch trình chi tiết ngay bây giờ.</p>
-                        </div>
-                        <button 
-                            className="bg-brand-600 hover:bg-brand-700 text-white px-8 py-3 rounded-xl font-bold shadow-lg transition-all whitespace-nowrap"
-                        >
-                            Đặt vé ngay
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Right Column: Weather Widget & Details */}
-            <div className="lg:col-span-1 space-y-6">
+  const weatherSection = useMemo(() => (
+      <div className="lg:col-span-1 space-y-6">
                 {/* Weather Widget */}
                 <div className="bg-gradient-to-br from-blue-500 to-blue-700 rounded-3xl p-6 text-white shadow-xl">
                     <div className="flex items-center justify-between mb-6">
@@ -307,6 +382,141 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
                     </ul>
                 </div>
             </div>
+  ), [currentWeather, forecast]);
+
+  return (
+    <div className="min-h-screen bg-white">
+      {/* Lightbox Modal */}
+      {isLightboxOpen && displayImage && (
+        <div 
+          className="fixed inset-0 z-[60] bg-black bg-opacity-95 flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setIsLightboxOpen(false)}
+        >
+          <button 
+            className="absolute top-6 right-6 text-white/70 hover:text-white bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors"
+            onClick={() => setIsLightboxOpen(false)}
+          >
+            <X className="w-8 h-8" />
+          </button>
+          <img 
+            src={displayImage} 
+            alt={destinationName} 
+            className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+            onClick={(e) => e.stopPropagation()} // Prevent closing when clicking image
+          />
+          <div className="absolute bottom-6 left-0 w-full text-center text-white/80 text-sm font-medium">
+            {destinationName}
+          </div>
+        </div>
+      )}
+
+      {/* Hero Header with Dynamic Image */}
+      {heroSection}
+
+      {/* Content Grid */}
+      <div className="max-w-7xl mx-auto px-4 py-12 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            {/* Left Column: AI Content */}
+            <div className="lg:col-span-2">
+                <div className="bg-white rounded-3xl shadow-xl p-8 md:p-10 border border-gray-100 h-full">
+                    <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
+                        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                            <Share2 className="w-6 h-6 text-brand-500" />
+                            Thông tin từ AI
+                        </h2>
+                        <button className="p-2 rounded-full border border-gray-200 hover:bg-pink-50 text-pink-500 transition-colors">
+                            <Heart className="w-5 h-5" />
+                        </button>
+                    </div>
+
+                    {loadingContent ? (
+                        <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+                            <Loader2 className="w-12 h-12 text-brand-500 animate-spin mb-4" />
+                            <p className="animate-pulse">Đang tổng hợp thông tin thời tiết và viết bài review...</p>
+                        </div>
+                    ) : (
+                        <div className="prose prose-lg prose-blue max-w-none prose-headings:font-serif prose-img:rounded-xl text-gray-600">
+                            {reviewContent ? (
+                                <BufferedMarkdown content={reviewContent} />
+                            ) : (
+                                <div className="text-center py-10 text-gray-500 bg-gray-50 rounded-xl border border-gray-100">
+                                    <p className="font-medium mb-2">Không có thông tin phản hồi</p>
+                                    <p className="text-sm">Vui lòng kiểm tra lại kết nối hoặc thử lại sau.</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Chat Section */}
+                    <div className="mt-8 pt-8 border-t border-gray-100">
+                        <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                            <MessageSquare className="w-5 h-5 text-brand-500" />
+                            Hỏi thêm về {destinationName}
+                        </h3>
+                        
+                        <div className="bg-gray-50 rounded-2xl p-4 mb-4 max-h-80 overflow-y-auto space-y-3">
+                            {chatHistory.length === 0 && (
+                                <p className="text-gray-400 text-sm text-center italic">
+                                    Bạn có thắc mắc gì khác? Hãy hỏi tôi ngay!
+                                </p>
+                            )}
+                            {chatHistory.map((msg, idx) => (
+                                <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                    <div className={`max-w-[80%] rounded-xl p-3 text-sm ${
+                                        msg.role === 'user' 
+                                        ? 'bg-brand-500 text-white rounded-tr-none' 
+                                        : 'bg-white text-gray-700 border border-gray-200 rounded-tl-none shadow-sm'
+                                    }`}>
+                                        <BufferedMarkdown content={msg.content} />
+                                    </div>
+                                </div>
+                            ))}
+                            {chatLoading && (
+                                <div className="flex justify-start">
+                                    <div className="bg-white text-gray-500 border border-gray-200 rounded-xl rounded-tl-none p-3 shadow-sm">
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                value={chatInput}
+                                onChange={(e) => setChatInput(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleChatSubmit()}
+                                placeholder="Ví dụ: Giá vé tham quan bao nhiêu?..."
+                                className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all"
+                                disabled={chatLoading}
+                            />
+                            <button 
+                                onClick={handleChatSubmit}
+                                disabled={chatLoading || !chatInput.trim()}
+                                className="bg-brand-600 hover:bg-brand-700 disabled:bg-gray-300 text-white p-3 rounded-xl transition-all"
+                            >
+                                <Send className="w-5 h-5" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="mt-12 p-6 bg-brand-50 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+                        <div>
+                            <h3 className="text-xl font-bold text-brand-900 mb-1">Bạn muốn đến đây?</h3>
+                            <p className="text-brand-700">We2Go có thể giúp bạn lên lịch trình chi tiết ngay bây giờ.</p>
+                        </div>
+                        <button 
+                            className="bg-brand-600 hover:bg-brand-700 text-white px-8 py-3 rounded-xl font-bold shadow-lg transition-all whitespace-nowrap"
+                        >
+                            Đặt vé ngay
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Right Column: Weather Widget & Details */}
+            {weatherSection}
         </div>
       </div>
       <style>{`

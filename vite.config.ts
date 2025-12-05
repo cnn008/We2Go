@@ -46,6 +46,62 @@ export default defineConfig(({ mode }) => {
                     config = { responseModalities: [Modality.IMAGE] };
                   }
 
+                  if (body.stream) {
+                    res.setHeader('Content-Type', 'text/event-stream');
+                    res.setHeader('Cache-Control', 'no-cache');
+                    res.setHeader('Connection', 'keep-alive');
+                    
+                    try {
+                        console.log(`[Gemini Stream] Starting stream for model: ${body.model}`);
+                        const result = await ai.models.generateContentStream({
+                            model: body.model,
+                            contents,
+                            config,
+                        });
+
+                        // Handle different SDK response structures
+                        let stream = result.stream;
+                        
+                        // If result itself is async iterable, use it
+                        if (!stream && result && typeof result[Symbol.asyncIterator] === 'function') {
+                            stream = result;
+                        }
+
+                        if (!stream) {
+                             console.error('[Gemini Stream] No stream found in result. Result keys:', Object.keys(result));
+                             throw new Error('No stream found in response from Gemini API');
+                        }
+
+                        for await (const chunk of stream) {
+                            let chunkText = '';
+                            try {
+                                if (typeof chunk.text === 'function') {
+                                    chunkText = chunk.text();
+                                } else if (typeof chunk.text === 'string') {
+                                    chunkText = chunk.text;
+                                } else if (chunk.candidates?.[0]?.content?.parts?.[0]?.text) {
+                                    chunkText = chunk.candidates[0].content.parts[0].text;
+                                }
+                            } catch (e) {
+                                // Ignore chunk specific extraction errors
+                            }
+                            
+                            if (chunkText) {
+                                res.write(`data: ${JSON.stringify({ text: chunkText })}\n\n`);
+                            }
+                        }
+                        res.write('data: [DONE]\n\n');
+                        res.end();
+                        console.log(`[Gemini Stream] Completed successfully`);
+                    } catch (err: any) {
+                        const errorMsg = err?.message || 'Stream Error';
+                        console.error(`[Gemini Stream] Error:`, err);
+                        res.write(`data: ${JSON.stringify({ error: errorMsg })}\n\n`);
+                        res.end();
+                    }
+                    return;
+                  }
+
                   const result = await ai.models.generateContent({
                     model: body.model,
                     contents,

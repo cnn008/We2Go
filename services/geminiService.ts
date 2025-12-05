@@ -10,10 +10,11 @@ export const generateTravelPlan = async (request: TravelPlanRequest): Promise<AI
   // 1. Fetch Weather Data first
   let weatherContext = "";
   try {
-    const weather = await getWeather(destination);
+    const weatherLocation = await resolveCityForWeather(destination);
+    const weather = await getWeather(weatherLocation);
     if (weather) {
       weatherContext = `
-      Thông tin THỜI TIẾT THỰC TẾ hiện tại tại ${destination}:
+      Thông tin THỜI TIẾT THỰC TẾ hiện tại tại ${weatherLocation} (gần ${destination}):
       - Nhiệt độ: ${weather.temp}°C
       - Tình trạng: ${weather.description}
       - Độ ẩm: ${weather.humidity}%
@@ -113,41 +114,261 @@ export const quickChat = async (message: string): Promise<string> => {
   }
 }
 
-export const generateDestinationReview = async (destinationName: string): Promise<string> => {
+export const resolveCityForWeather = async (location: string): Promise<string> => {
+  try {
+    const res = await fetch('/api/gemini/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'text',
+        model: 'gemini-2.5-flash',
+        contents: `Identify the best Province or City name to use for checking weather via OpenWeatherMap API for the location "${location}". 
+        If "${location}" is a landmark or tourist attraction, return the Province or major City it belongs to (e.g., "Fansipan" -> "Lao Cai", "Bà Nà Hills" -> "Da Nang").
+        If it is already a city or province, return it as is.
+        Return ONLY the name (without "Province" or "City" suffix if possible, unless needed for OpenWeatherMap).
+        Prefer the Vietnamese name without diacritics if English fails, or standard English name.`
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      return data.text ? data.text.trim() : location;
+    }
+  } catch (e) {
+    console.error("Error resolving city for weather:", e);
+  }
+  return location;
+};
+
+// Helper to handle streaming response
+const streamGeminiResponse = async (
+    res: Response, 
+    onUpdate: (text: string) => void
+): Promise<string> => {
+    if (!res.ok || !res.body) {
+        const errData = await res.json().catch(() => null);
+        throw new Error(errData?.error?.message || errData?.error || 'Network response was not ok');
+    }
+
+    // Check if response is JSON (fallback for non-streaming server or error)
+    const contentType = res.headers.get('content-type');
+    if (contentType && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data.error) {
+            const errorMsg = typeof data.error === 'string' ? data.error : JSON.stringify(data.error);
+            onUpdate(`**Lỗi:** ${errorMsg}`);
+            return errorMsg;
+        }
+        const text = data.text || "";
+        onUpdate(text);
+        return text;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let fullText = "";
+    let buffer = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        const chunk = decoder.decode(value, { stream: true });
+        buffer += chunk;
+        
+        const lines = buffer.split('\n');
+        // Keep the last line in buffer as it might be incomplete
+        buffer = lines.pop() || "";
+        
+        for (const line of lines) {
+            const trimmedLine = line.trim();
+            if (!trimmedLine) continue;
+
+            if (trimmedLine.startsWith('data: ')) {
+                const dataStr = trimmedLine.slice(6);
+                if (dataStr === '[DONE]') continue;
+                try {
+                    const data = JSON.parse(dataStr);
+                    if (data.text) {
+                        fullText += data.text;
+                        onUpdate(fullText);
+                    }
+                    if (data.error) {
+                        console.error("Stream error from server:", data.error);
+                        fullText += `\n\n**Lỗi từ hệ thống:** ${data.error}`;
+                        onUpdate(fullText);
+                    }
+                } catch (e) {
+                    console.error("Error parsing SSE data", e);
+                }
+            }
+        }
+    }
+    
+    // Process any remaining buffer (though usually SSE ends with newlines)
+    if (buffer.trim().startsWith('data: ')) {
+         try {
+            const dataStr = buffer.trim().slice(6);
+            if (dataStr !== '[DONE]') {
+                const data = JSON.parse(dataStr);
+                if (data.text) {
+                    fullText += data.text;
+                    onUpdate(fullText);
+                }
+            }
+         } catch (e) {}
+    }
+
+    return fullText;
+};
+
+export const generateDestinationReview = async (
+    destinationName: string, 
+    category: string = 'destination',
+    onStreamUpdate?: (text: string) => void
+): Promise<string> => {
     try {
-        const weather = await getWeather(destinationName);
+        const weatherLocation = await resolveCityForWeather(destinationName);
+        const weather = await getWeather(weatherLocation);
         let weatherText = "";
         if (weather) {
             weatherText = `Hiện tại: ${weather.temp}°C, ${weather.description}.`;
         }
 
-        const prompt = `
-        Viết một bài review (đánh giá) du lịch ngắn gọn, hấp dẫn về **${destinationName}**.
-        Thông tin thời tiết thực tế: ${weatherText}
+        let prompt = "";
 
-        Nội dung bao gồm:
-        1. **Tổng quan**: Vẻ đẹp và sức hút của nơi này.
-        2. **Thời điểm lý tưởng**: Mùa nào đẹp nhất để đi?
-        3. **Ẩm thực**: 3 món ăn "must-try".
-        4. **Địa điểm check-in**: 3 địa điểm nổi tiếng nhất tại đây.
+        if (category === 'hotel') {
+            prompt = `
+            Bạn là một chuyên gia về khách sạn và lưu trú. Hãy cung cấp thông tin chi tiết về các khách sạn tại **${destinationName}** (hoặc khu vực lân cận nếu ${destinationName} là một khách sạn cụ thể).
+            Thông tin thời tiết thực tế (tại ${weatherLocation}): ${weatherText}
+
+            Nếu **${destinationName}** là tên một khách sạn cụ thể, hãy review chi tiết về nó.
+            Nếu **${destinationName}** là một địa điểm/thành phố, hãy gợi ý 3-5 khách sạn tốt nhất ở đó theo các phân khúc (Sang trọng, Tầm trung, Giá rẻ).
+
+            Nội dung bao gồm:
+            1. **Tổng quan**: Giới thiệu chung.
+            2. **Đánh giá chi tiết**: Phòng ốc, tiện nghi, dịch vụ.
+            3. **Ưu/Nhược điểm**: Những điểm nổi bật và hạn chế.
+            4. **Giá tham khảo**: Mức giá trung bình.
+            5. **Lời khuyên**: Nên đặt phòng loại nào, thời điểm nào giá tốt.
+
+            TUYỆT ĐỐI KHÔNG thêm thông tin về địa điểm tham quan, nhà hàng hay lịch trình du lịch trừ khi liên quan trực tiếp đến khách sạn. Tập trung hoàn toàn vào KHÁCH SẠN.
+            Trình bày bằng Markdown, dùng các emoji sinh động.
+            `;
+        } else if (category === 'restaurant') {
+            prompt = `
+            Bạn là một chuyên gia ẩm thực (food critic). Hãy cung cấp thông tin chi tiết về các nhà hàng, quán ăn tại **${destinationName}** (hoặc khu vực lân cận nếu ${destinationName} là một nhà hàng cụ thể).
+            Thông tin thời tiết thực tế (tại ${weatherLocation}): ${weatherText}
+
+            Nếu **${destinationName}** là tên một nhà hàng/quán ăn cụ thể, hãy review chi tiết về nó.
+            Nếu **${destinationName}** là một địa điểm/thành phố, hãy gợi ý 3-5 nhà hàng/quán ăn ngon nhất ở đó (Đặc sản địa phương, View đẹp, hoặc Sang trọng).
+
+            Nội dung bao gồm:
+            1. **Tổng quan**: Phong cách ẩm thực, không gian.
+            2. **Món Must-Try**: Các món ăn đặc sắc nhất định phải thử.
+            3. **Đánh giá**: Hương vị, phục vụ, vệ sinh.
+            4. **Giá tham khảo**: Mức giá trung bình/người.
+            5. **Địa chỉ/Giờ mở cửa**: Thông tin cơ bản.
+
+            TUYỆT ĐỐI KHÔNG thêm thông tin về khách sạn, địa điểm tham quan hay lịch trình du lịch. Tập trung hoàn toàn vào ẨM THỰC và NHÀ HÀNG.
+            Trình bày bằng Markdown, dùng các emoji sinh động.
+            `;
+        } else {
+            // Default: Destination review
+            prompt = `
+            Viết một bài review (đánh giá) du lịch ngắn gọn, hấp dẫn về **${destinationName}**.
+            Thông tin thời tiết thực tế (tại ${weatherLocation}): ${weatherText}
+
+            Nội dung bao gồm:
+            1. **Tổng quan**: Vẻ đẹp và sức hút của nơi này.
+            2. **Thời điểm lý tưởng**: Mùa nào đẹp nhất để đi?
+            3. **Ẩm thực**: 3 món ăn "must-try".
+            4. **Địa điểm check-in**: 3 địa điểm nổi tiếng nhất tại đây.
+            
+            Trình bày bằng Markdown, dùng các emoji sinh động. Không cần quá dài dòng.
+            `;
+        }
+
+        const res = await fetch('/api/gemini/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                type: 'text', 
+                model: 'gemini-2.5-flash', 
+                contents: prompt,
+                stream: !!onStreamUpdate // Enable streaming if callback provided
+            })
+        });
         
-        Trình bày bằng Markdown, dùng các emoji sinh động. Không cần quá dài dòng.
+        if (onStreamUpdate) {
+            return await streamGeminiResponse(res, onStreamUpdate);
+        } else {
+            if (!res.ok) {
+                const errData = await res.json().catch(() => null);
+                const msg = errData?.error?.message || errData?.error || 'Request failed';
+                throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+            }
+            const data = await res.json();
+            return data.text || "Không thể tải bài viết lúc này.";
+        }
+    } catch (error) {
+        return "Đã xảy ra lỗi khi tải bài viết.";
+    }
+};
+
+export const continueDestinationChat = async (
+    destinationName: string, 
+    category: string, 
+    history: {role: string, content: string}[], 
+    newMessage: string,
+    initialContext: string = "",
+    onStreamUpdate?: (text: string) => void
+): Promise<string> => {
+    try {
+        // Limit history to last 10 messages to keep context manageable but sufficient
+        const limitedHistory = history.slice(-10);
+        
+        // Construct a conversation history string
+        const conversationStr = limitedHistory.map(msg => `${msg.role === 'user' ? 'User' : 'AI'}: ${msg.content}`).join('\n');
+        
+        const prompt = `
+        Bạn là hướng dẫn viên du lịch am hiểu về **${destinationName}**.
+        Người dùng đang xem thông tin về danh mục: ${category}.
+        
+        Dưới đây là thông tin bài viết review mà người dùng đang xem (để bạn hiểu ngữ cảnh):
+        ---
+        ${initialContext}
+        ---
+
+        Lịch sử trò chuyện gần đây (tối đa 10 câu):
+        ${conversationStr}
+        
+        Câu hỏi mới của User: ${newMessage}
+        
+        Hãy trả lời câu hỏi của người dùng dựa trên thông tin bài viết review ở trên và kiến thức của bạn. 
+        Tập trung vào ${destinationName}. Ngắn gọn, súc tích, hữu ích.
+        Nếu thông tin có trong bài review, hãy nhắc lại. Nếu không, hãy dùng kiến thức của bạn để trả lời.
         `;
 
         const res = await fetch('/api/gemini/generate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ type: 'text', model: 'gemini-2.5-flash', contents: prompt })
+            body: JSON.stringify({
+                type: 'text',
+                model: 'gemini-2.5-flash',
+                contents: prompt,
+                stream: !!onStreamUpdate
+            })
         });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => null);
-          const msg = errData?.error?.message || errData?.error || 'Request failed';
-          throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+        
+        if (onStreamUpdate) {
+            return await streamGeminiResponse(res, onStreamUpdate);
+        } else {
+            if (!res.ok) throw new Error('Failed');
+            const data = await res.json();
+            return data.text || "Xin lỗi, tôi không thể trả lời lúc này.";
         }
-        const data = await res.json();
-        return data.text || "Không thể tải bài viết lúc này.";
-    } catch (error) {
-        return "Đã xảy ra lỗi khi tải bài viết.";
+    } catch (e) {
+        return "Đã có lỗi xảy ra.";
     }
 };
 

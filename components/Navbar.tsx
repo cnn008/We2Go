@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, X, Plane, Globe } from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
 import { ViewState } from '../types';
 
 interface NavbarProps {
@@ -9,6 +10,8 @@ interface NavbarProps {
 
 const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
   const [isScrolled, setIsScrolled] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -18,6 +21,42 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    const init = async () => {
+      const { data } = await supabase.auth.getUser();
+      const user = data.user;
+      if (user) {
+        setUserEmail(user.email ?? null);
+        const meta = user.user_metadata || {} as any;
+        setUserAvatar(meta.picture || null);
+      }
+    };
+    init();
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user;
+      if (u) {
+        setUserEmail(u.email ?? null);
+        const meta = u.user_metadata || {} as any;
+        setUserAvatar(meta.picture || null);
+      } else {
+        setUserEmail(null);
+        setUserAvatar(null);
+      }
+    });
+    return () => { sub.subscription.unsubscribe(); };
+  }, []);
+
+  const handleLogin = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + '/dashboard' }
+    });
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+  };
 
   const navClass = `fixed w-full z-50 transition-all duration-300 ${
     isScrolled || currentView !== ViewState.HOME
@@ -59,13 +98,27 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
                <button className="text-current opacity-70 hover:opacity-100">
                   <Globe className="w-5 h-5" />
                </button>
-               <button className={`px-5 py-2 rounded-full font-semibold transition-all ${
+               {userEmail ? (
+                 <div className="flex items-center gap-3 cursor-pointer" onClick={() => onChangeView(ViewState.USER)}>
+                   {userAvatar ? (
+                     <img src={userAvatar} alt="avatar" className="w-8 h-8 rounded-full" />
+                   ) : (
+                     <div className="w-8 h-8 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold">
+                       {(userEmail[0] || 'U').toUpperCase()}
+                     </div>
+                   )}
+                   <span className="text-sm font-medium">{userEmail}</span>
+                   <button onClick={handleLogout} className="px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold">Đăng xuất</button>
+                 </div>
+               ) : (
+                 <button onClick={handleLogin} className={`px-5 py-2 rounded-full font-semibold transition-all ${
                    isScrolled || currentView !== ViewState.HOME
                     ? 'bg-brand-600 text-white hover:bg-brand-700'
                     : 'bg-white text-brand-600 hover:bg-gray-100'
-               }`}>
-                 Đăng nhập
-               </button>
+                 }`}>
+                   Đăng nhập
+                 </button>
+               )}
             </div>
           </div>
 
@@ -83,8 +136,11 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
         <div className="md:hidden absolute top-full left-0 w-full bg-white shadow-lg py-4 px-4 flex flex-col gap-4 text-gray-800 border-t">
           <span onClick={() => {onChangeView(ViewState.HOME); setIsMobileMenuOpen(false)}} className="block py-2 font-medium">Trang chủ</span>
           <span onClick={() => {onChangeView(ViewState.PLANNER); setIsMobileMenuOpen(false)}} className="block py-2 font-medium text-brand-600">Lập kế hoạch AI</span>
-          <hr />
-          <button className="w-full py-3 rounded-lg bg-brand-600 text-white font-bold">Đăng nhập</button>
+          {userEmail ? (
+            <button onClick={() => { setIsMobileMenuOpen(false); handleLogout(); }} className="w-full py-3 rounded-lg bg-gray-100 text-gray-700 font-bold">Đăng xuất</button>
+          ) : (
+            <button onClick={() => { setIsMobileMenuOpen(false); handleLogin(); }} className="w-full py-3 rounded-lg bg-brand-600 text-white font-bold">Đăng nhập với Google</button>
+          )}
         </div>
       )}
     </nav>

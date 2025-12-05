@@ -38,5 +38,6 @@ export enum ViewState {
   HOME = 'HOME',
   PLANNER = 'PLANNER',
   DETAILS = 'DETAILS',
-  REVIEW = 'REVIEW'
+  REVIEW = 'REVIEW',
+  USER = 'USER'
 }

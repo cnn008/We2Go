@@ -60,7 +60,7 @@ export const socialService = {
             .select(`
                 *,
                 profiles:user_id (
-                    name,
+                    full_name,
                     avatar_url,
                     level
                 )
@@ -73,7 +73,7 @@ export const socialService = {
         const formattedPosts = posts.map((post: any) => ({
             ...post,
             user: {
-                name: post.profiles?.name || 'Unknown User',
+                name: post.profiles?.full_name || 'Unknown User',
                 avatar_url: post.profiles?.avatar_url,
                 level: post.profiles?.level || 1
             }
@@ -162,7 +162,7 @@ export const socialService = {
             .select(`
                 *,
                 profiles:user_id (
-                    name,
+                    full_name,
                     avatar_url
                 )
             `)
@@ -174,7 +174,7 @@ export const socialService = {
         return comments.map((comment: any) => ({
             ...comment,
             user: {
-                name: comment.profiles?.name || 'Unknown User',
+                name: comment.profiles?.full_name || 'Unknown User',
                 avatar_url: comment.profiles?.avatar_url
             }
         }));
@@ -194,7 +194,7 @@ export const socialService = {
             .select(`
                 *,
                 profiles:user_id (
-                    name,
+                    full_name,
                     avatar_url
                 )
             `)
@@ -205,7 +205,7 @@ export const socialService = {
         return {
             ...data,
             user: {
-                name: data.profiles?.name || 'Unknown User',
+                name: data.profiles?.full_name || 'Unknown User',
                 avatar_url: data.profiles?.avatar_url
             }
         };

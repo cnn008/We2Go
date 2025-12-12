@@ -45,7 +45,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
                 // If message received, friend stopped typing
                 setIsFriendTyping(false);
                 if (friendTypingTimeoutRef.current) clearTimeout(friendTypingTimeoutRef.current);
-            });
+            }, user.id);
 
             // Subscribe to typing indicators via Presence/Broadcast
             const channel = supabase.channel(`typing:${friendId}`)
@@ -104,7 +104,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
 
         try {
             const sentMsg = await socialService.sendMessage(friendId, msgContent, fileToSend || undefined);
-            
+
             // Replace optimistic message if it was text only
             if (!fileToSend) {
                 setMessages(prev => prev.map(m => m.id === tempId ? sentMsg : m));
@@ -124,17 +124,17 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
 
     const handleTyping = async (typing: boolean) => {
         if (!myIdRef.current) return;
-        
+
         setIsTyping(typing);
 
         await supabase.channel(`typing:${myIdRef.current}`)
             .send({
                 type: 'broadcast',
                 event: 'typing',
-                payload: { 
+                payload: {
                     fromUserId: myIdRef.current,
                     toUserId: friendId,
-                    isTyping: typing 
+                    isTyping: typing
                 }
             });
 
@@ -152,7 +152,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
     const onInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setNewMessage(e.target.value);
         if (!isTyping) handleTyping(true);
-        
+
         // Debounce stop typing (if user stops typing for 3 seconds, we consider it stopped, 
         // though requirement says 2 mins, usually we need shorter debounce for UX, 
         // but the hard limit is 2 mins as implemented above. 
@@ -189,11 +189,10 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
                         <div key={idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                             <div className={`max-w-[80%] space-y-1 ${isMe ? 'items-end flex flex-col' : 'items-start flex flex-col'}`}>
                                 {msg.content && (
-                                    <div className={`px-4 py-2 rounded-2xl text-sm ${
-                                        isMe 
-                                        ? 'bg-indigo-600 text-white rounded-br-none' 
-                                        : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm'
-                                    }`}>
+                                    <div className={`px-4 py-2 rounded-2xl text-sm ${isMe
+                                            ? 'bg-indigo-600 text-white rounded-br-none'
+                                            : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none shadow-sm'
+                                        }`}>
                                         {msg.content}
                                     </div>
                                 )}
@@ -207,19 +206,19 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
                                     </a>
                                 )}
                                 <span className="text-[10px] text-gray-400 px-1">
-                                    {new Date(msg.created_at).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}
+                                    {new Date(msg.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                             </div>
                         </div>
                     );
                 })}
-                
+
                 {isFriendTyping && (
                     <div className="flex justify-start animate-fade-in">
                         <div className="bg-white border border-gray-200 px-4 py-3 rounded-2xl rounded-bl-none shadow-sm flex gap-1">
-                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0ms'}}></span>
-                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '150ms'}}></span>
-                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '300ms'}}></span>
+                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                            <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
                         </div>
                     </div>
                 )}
@@ -241,21 +240,21 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
                         <ImageIcon size={20} />
                     </label>
                     <div className="relative flex-1">
-                        <input 
-                            type="text" 
+                        <input
+                            type="text"
                             value={newMessage}
                             onChange={onInputChange}
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') handleSendMessage();
                             }}
-                            placeholder="Nhập tin nhắn..." 
+                            placeholder="Nhập tin nhắn..."
                             className="w-full pl-4 pr-10 py-2 bg-gray-100 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-sm text-gray-800"
                         />
                         <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500 transition-colors">
                             <Smile size={18} />
                         </button>
                     </div>
-                    <button 
+                    <button
                         onClick={handleSendMessage}
                         disabled={!newMessage.trim() && !selectedFile}
                         className="p-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-indigo-200 transform active:scale-95"

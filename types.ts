@@ -40,5 +40,6 @@ export enum ViewState {
   DETAILS = 'DETAILS',
   REVIEW = 'REVIEW',
   USER = 'USER',
-  FORUM = 'FORUM'
+  FORUM = 'FORUM',
+  MESSAGE = 'MESSAGE'
 }

@@ -51,6 +51,15 @@ export interface ChatMessage {
     is_read: boolean;
 }
 
+export interface Conversation {
+    partner_id: string;
+    partner_name: string;
+    partner_avatar: string | null;
+    last_message: string;
+    last_message_time: string;
+    unread_count: number;
+}
+
 export const socialService = {
     // --- FORUM ---
 
@@ -86,7 +95,7 @@ export const socialService = {
                 .from('forum_likes')
                 .select('post_id')
                 .eq('user_id', user.id);
-            
+
             const likedPostIds = new Set(likes?.map(l => l.post_id));
             return formattedPosts.map(p => ({
                 ...p,
@@ -116,7 +125,7 @@ export const socialService = {
             const { data: { publicUrl } } = supabase.storage
                 .from('forum-images')
                 .getPublicUrl(filePath);
-            
+
             image_url = publicUrl;
         }
 
@@ -254,6 +263,73 @@ export const socialService = {
 
     // --- CHAT ---
 
+    async getConversations(): Promise<Conversation[]> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("Must be logged in");
+
+        // Get all messages where user is sender or receiver
+        const { data: messages, error } = await supabase
+            .from('messages')
+            .select('*')
+            .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        if (!messages || messages.length === 0) return [];
+
+        // Group by partner
+        const conversationMap = new Map<string, {
+            partner_id: string;
+            messages: any[];
+        }>();
+
+        messages.forEach(msg => {
+            const partnerId = msg.sender_id === user.id ? msg.receiver_id : msg.sender_id;
+            if (!conversationMap.has(partnerId)) {
+                conversationMap.set(partnerId, {
+                    partner_id: partnerId,
+                    messages: []
+                });
+            }
+            conversationMap.get(partnerId)!.messages.push(msg);
+        });
+
+        // Get partner profiles
+        const partnerIds = Array.from(conversationMap.keys());
+        const { data: profiles } = await supabase
+            .from('profiles')
+            .select('id, full_name, avatar_url')
+            .in('id', partnerIds);
+
+        const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
+
+        // Build conversation list
+        const conversations: Conversation[] = [];
+        conversationMap.forEach((conv, partnerId) => {
+            const profile = profileMap.get(partnerId);
+            const lastMsg = conv.messages[0]; // Already sorted desc
+            const unreadCount = conv.messages.filter(
+                m => m.sender_id === partnerId && !m.is_read
+            ).length;
+
+            conversations.push({
+                partner_id: partnerId,
+                partner_name: profile?.full_name || 'Người dùng',
+                partner_avatar: profile?.avatar_url || null,
+                last_message: lastMsg.content || (lastMsg.image_url ? '📷 Hình ảnh' : '📎 Tệp đính kèm'),
+                last_message_time: lastMsg.created_at,
+                unread_count: unreadCount
+            });
+        });
+
+        // Sort by last message time
+        conversations.sort((a, b) =>
+            new Date(b.last_message_time).getTime() - new Date(a.last_message_time).getTime()
+        );
+
+        return conversations;
+    },
+
     async getMessages(friendId: string): Promise<ChatMessage[]> {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error("Must be logged in");
@@ -293,7 +369,7 @@ export const socialService = {
             const { data: { publicUrl } } = supabase.storage
                 .from(bucket)
                 .getPublicUrl(filePath);
-            
+
             if (file.type.startsWith('image/')) {
                 image_url = publicUrl;
             } else {
@@ -318,16 +394,39 @@ export const socialService = {
         return data;
     },
 
-    subscribeToMessages(friendId: string, callback: (msg: ChatMessage) => void) {
+    subscribeToMessages(friendId: string, callback: (msg: ChatMessage) => void, myUserId: string) {
         return supabase
-            .channel(`chat:${friendId}`)
+            .channel(`chat:${friendId}:${myUserId}`)
             .on(
                 'postgres_changes',
                 {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'messages',
-                    filter: `sender_id=eq.${friendId}` // Only listen to messages FROM friend (we know our own)
+                    filter: `sender_id=eq.${friendId}`
+                },
+                (payload) => {
+                    const newMsg = payload.new as ChatMessage;
+                    // Only process if this message is for the current user
+                    if (newMsg.receiver_id === myUserId) {
+                        callback(newMsg);
+                    }
+                }
+            )
+            .subscribe();
+    },
+
+    // Subscribe to all incoming messages for the current user (for notification/message list)
+    subscribeToAllMessages(myUserId: string, callback: (msg: ChatMessage) => void) {
+        return supabase
+            .channel(`all-messages:${myUserId}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: `receiver_id=eq.${myUserId}`
                 },
                 (payload) => {
                     callback(payload.new as ChatMessage);

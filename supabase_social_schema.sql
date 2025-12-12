@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS public.forum_posts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- Add title and tags columns if they don't exist (for existing tables)
+-- Add title, tags, likes_count, and comments_count columns if they don't exist (for existing tables)
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'forum_posts' AND column_name = 'title') THEN
@@ -38,6 +38,12 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'forum_posts' AND column_name = 'tags') THEN
         ALTER TABLE public.forum_posts ADD COLUMN tags TEXT[];
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'forum_posts' AND column_name = 'likes_count') THEN
+        ALTER TABLE public.forum_posts ADD COLUMN likes_count INTEGER DEFAULT 0;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'forum_posts' AND column_name = 'comments_count') THEN
+        ALTER TABLE public.forum_posts ADD COLUMN comments_count INTEGER DEFAULT 0;
     END IF;
 END $$;
 

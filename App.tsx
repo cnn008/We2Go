@@ -7,6 +7,7 @@ import Footer from './components/Footer';
 import ReviewPage from './components/ReviewPage';
 import UserDashboard from './components/UserDashboard';
 import ForumPage from './components/ForumPage';
+import MessagePage from './components/MessagePage';
 import { ViewState, Destination } from './types';
 import { POPULAR_DESTINATIONS } from './constants';
 
@@ -29,12 +30,14 @@ const App: React.FC = () => {
     if (path === '/dashboard') setCurrentView(ViewState.USER);
     else if (path === '/planner') setCurrentView(ViewState.PLANNER);
     else if (path === '/forum') setCurrentView(ViewState.FORUM);
+    else if (path === '/message') setCurrentView(ViewState.MESSAGE);
     else setCurrentView(ViewState.HOME);
     const onPop = () => {
       const p = window.location.pathname;
       if (p === '/dashboard') setCurrentView(ViewState.USER);
       else if (p === '/planner') setCurrentView(ViewState.PLANNER);
       else if (p === '/forum') setCurrentView(ViewState.FORUM);
+      else if (p === '/message') setCurrentView(ViewState.MESSAGE);
       else setCurrentView(ViewState.HOME);
     };
     window.addEventListener('popstate', onPop);
@@ -47,7 +50,8 @@ const App: React.FC = () => {
     if (view === ViewState.USER) url = '/dashboard';
     else if (view === ViewState.PLANNER) url = '/planner';
     else if (view === ViewState.FORUM) url = '/forum';
-    
+    else if (view === ViewState.MESSAGE) url = '/message';
+
     window.history.pushState({}, '', url);
   };
 
@@ -84,7 +88,7 @@ const App: React.FC = () => {
         {currentView === ViewState.HOME && (
           <>
             <Hero onSearch={handleSearch} />
-            
+
             {/* Featured Section */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
               <div className="flex justify-between items-end mb-10">
@@ -96,12 +100,12 @@ const App: React.FC = () => {
                   Xem tất cả &rarr;
                 </button>
               </div>
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                 {POPULAR_DESTINATIONS.map(dest => (
-                  <DestinationCard 
-                    key={dest.id} 
-                    destination={dest} 
+                  <DestinationCard
+                    key={dest.id}
+                    destination={dest}
                     onClick={() => handleDestinationClick(dest)}
                   />
                 ))}
@@ -110,40 +114,40 @@ const App: React.FC = () => {
 
             {/* Value Prop Section */}
             <div className="bg-brand-50 py-20">
-               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
-                    <div className="relative">
-                        <img src="https://picsum.photos/id/1040/600/700" alt="App Preview" className="rounded-3xl shadow-2xl z-10 relative" />
-                    </div>
-                    <div>
-                       <span className="text-brand-600 font-bold tracking-wider text-sm uppercase mb-2 block">Công nghệ AI tiên tiến</span>
-                       <h2 className="text-4xl font-serif font-bold text-gray-900 mb-6">Lên kế hoạch chuyến đi chỉ trong vài giây</h2>
-                       <p className="text-gray-600 mb-8 text-lg leading-relaxed">
-                          Không còn phải mở hàng chục tab để so sánh giá vé hay đọc review. We2Go tổng hợp dữ liệu thời gian thực, cá nhân hóa lịch trình và gợi ý những "viên ngọc ẩn" mà chỉ dân bản địa mới biết.
-                       </p>
-                       <ul className="space-y-4 mb-10">
-                          {[
-                            'Tìm kiếm khách sạn & vé máy bay giá tốt nhất',
-                            'Tự động tối ưu lịch trình theo sở thích',
-                            'Hỗ trợ 24/7 với trợ lý ảo thông minh'
-                          ].map((item, i) => (
-                             <li key={i} className="flex items-center gap-3">
-                                <div className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
-                                   <div className="w-2 h-2 bg-brand-600 rounded-full"></div>
-                                </div>
-                                <span className="font-medium text-gray-800">{item}</span>
-                             </li>
-                          ))}
-                       </ul>
-                       <button 
-                          onClick={() => navigate(ViewState.PLANNER)}
-                          className="bg-brand-600 text-white px-8 py-4 rounded-xl font-bold shadow-lg hover:bg-brand-700 transition-all"
-                       >
-                          Thử ngay bây giờ
-                       </button>
-                    </div>
-                 </div>
-               </div>
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center">
+                  <div className="relative">
+                    <img src="https://picsum.photos/id/1040/600/700" alt="App Preview" className="rounded-3xl shadow-2xl z-10 relative" />
+                  </div>
+                  <div>
+                    <span className="text-brand-600 font-bold tracking-wider text-sm uppercase mb-2 block">Công nghệ AI tiên tiến</span>
+                    <h2 className="text-4xl font-serif font-bold text-gray-900 mb-6">Lên kế hoạch chuyến đi chỉ trong vài giây</h2>
+                    <p className="text-gray-600 mb-8 text-lg leading-relaxed">
+                      Không còn phải mở hàng chục tab để so sánh giá vé hay đọc review. We2Go tổng hợp dữ liệu thời gian thực, cá nhân hóa lịch trình và gợi ý những "viên ngọc ẩn" mà chỉ dân bản địa mới biết.
+                    </p>
+                    <ul className="space-y-4 mb-10">
+                      {[
+                        'Tìm kiếm khách sạn & vé máy bay giá tốt nhất',
+                        'Tự động tối ưu lịch trình theo sở thích',
+                        'Hỗ trợ 24/7 với trợ lý ảo thông minh'
+                      ].map((item, i) => (
+                        <li key={i} className="flex items-center gap-3">
+                          <div className="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0">
+                            <div className="w-2 h-2 bg-brand-600 rounded-full"></div>
+                          </div>
+                          <span className="font-medium text-gray-800">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      onClick={() => navigate(ViewState.PLANNER)}
+                      className="bg-brand-600 text-white px-8 py-4 rounded-xl font-bold shadow-lg hover:bg-brand-700 transition-all"
+                    >
+                      Thử ngay bây giờ
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </>
         )}
@@ -153,14 +157,14 @@ const App: React.FC = () => {
         )}
 
         {currentView === ViewState.REVIEW && reviewTarget && (
-          <ReviewPage 
+          <ReviewPage
             destinationName={reviewTarget.name}
             imageUrl={reviewTarget.imageUrl}
             rating={reviewTarget.rating}
             reviews={reviewTarget.reviews}
             locationInfo={reviewTarget.location}
             category={reviewTarget.category || 'destination'}
-            onBack={() => navigate(ViewState.HOME)} 
+            onBack={() => navigate(ViewState.HOME)}
           />
         )}
 
@@ -170,6 +174,10 @@ const App: React.FC = () => {
 
         {currentView === ViewState.FORUM && (
           <ForumPage onBack={() => navigate(ViewState.HOME)} />
+        )}
+
+        {currentView === ViewState.MESSAGE && (
+          <MessagePage onBack={() => navigate(ViewState.HOME)} />
         )}
       </main>
 

@@ -93,6 +93,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
           <div className="hidden md:flex items-center space-x-8">
             <span onClick={() => onChangeView(ViewState.HOME)} className={linkClass}>Trang chủ</span>
             <span onClick={() => onChangeView(ViewState.PLANNER)} className={linkClass}>Lập kế hoạch AI</span>
+            <span onClick={() => onChangeView(ViewState.FORUM)} className={linkClass}>Diễn đàn</span>
             
             <div className="flex items-center gap-4 ml-4">
                <button className="text-current opacity-70 hover:opacity-100">
@@ -136,6 +137,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
         <div className="md:hidden absolute top-full left-0 w-full bg-white shadow-lg py-4 px-4 flex flex-col gap-4 text-gray-800 border-t">
           <span onClick={() => {onChangeView(ViewState.HOME); setIsMobileMenuOpen(false)}} className="block py-2 font-medium">Trang chủ</span>
           <span onClick={() => {onChangeView(ViewState.PLANNER); setIsMobileMenuOpen(false)}} className="block py-2 font-medium text-brand-600">Lập kế hoạch AI</span>
+          <span onClick={() => {onChangeView(ViewState.FORUM); setIsMobileMenuOpen(false)}} className="block py-2 font-medium">Diễn đàn</span>
           {userEmail ? (
             <button onClick={() => { setIsMobileMenuOpen(false); handleLogout(); }} className="w-full py-3 rounded-lg bg-gray-100 text-gray-700 font-bold">Đăng xuất</button>
           ) : (

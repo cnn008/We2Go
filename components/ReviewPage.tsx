@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { ArrowLeft, MapPin, Star, Loader2, Share2, Heart, Image as ImageIcon, X, Maximize2, Cloud, Wind, Droplets, Calendar, Send, MessageSquare } from 'lucide-react';
+import { ArrowLeft, MapPin, Star, Loader2, Share2, Heart, Image as ImageIcon, X, Maximize2, Cloud, Wind, Droplets, Calendar, Send, MessageSquare, Bookmark } from 'lucide-react';
 import { generateDestinationReview, generateDestinationImage, resolveCityForWeather, continueDestinationChat } from '../services/geminiService';
 import { getForecast, DailyForecast, getWeather, WeatherInfo } from '../services/weatherService';
 import ReactMarkdown from 'react-markdown';
@@ -15,7 +15,9 @@ interface ReviewPageProps {
   onBack: () => void;
 }
 
-// Helper hook for buffered text streaming
+
+
+  // Helper hook for buffered text streaming
 const useBufferedStream = (text: string, speed: number = 20) => {
   const [displayedText, setDisplayedText] = useState("");
   const targetText = React.useRef(text);
@@ -68,6 +70,40 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
     onBack 
 }) => {
   const [reviewContent, setReviewContent] = useState<string>("");
+  const [isSaved, setIsSaved] = useState(false);
+  
+  useEffect(() => {
+    // Check if place is already saved on mount
+    const checkSavedStatus = async () => {
+        if (!destinationName) return;
+        try {
+             // We need to import userService dynamically or pass it as prop if causing cycle
+             // For now assuming userService is available in scope or we import it
+             const { userService } = await import('../services/userService');
+             const saved = await userService.isPlaceSaved(destinationName);
+             setIsSaved(saved);
+        } catch (e) {
+            console.error("Error checking saved status", e);
+        }
+    };
+    checkSavedStatus();
+  }, [destinationName]);
+
+  const handleToggleSave = async () => {
+      try {
+          const { userService } = await import('../services/userService');
+          if (isSaved) {
+              await userService.removeSavedPlace(destinationName);
+              setIsSaved(false);
+          } else {
+              await userService.savePlace(destinationName, category || 'destination', locationInfo || '');
+              setIsSaved(true);
+          }
+      } catch (e) {
+          console.error("Error toggling save", e);
+          alert("Vui lòng đăng nhập để lưu địa điểm!");
+      }
+  };
   const [loadingContent, setLoadingContent] = useState(true);
   
   // Removed useBufferedStream call from here to prevent parent re-renders
@@ -146,6 +182,8 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
   };
 
   useEffect(() => {
+    let isMounted = true;
+
     // Reset chat when destination changes
     setChatHistory([]);
     setChatInput("");
@@ -155,24 +193,44 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
       setLoadingContent(true);
       setReviewContent("");
       
-      let lastUpdate = 0;
-      try {
-          const finalContent = await generateDestinationReview(destinationName, category, (text) => {
-              const now = Date.now();
-              if (now - lastUpdate > 100) { // Throttle updates to avoid excessive re-renders
-                  setReviewContent(text);
-                  lastUpdate = now;
-                  // Show content as soon as we have some text
-                  if (text.length > 5) setLoadingContent(false);
+      let success = false;
+
+      while (!success && isMounted) {
+          let lastUpdate = 0;
+          try {
+              // Reset loading state for retry attempts
+              if (lastUpdate === 0) setLoadingContent(true);
+
+              const finalContent = await generateDestinationReview(destinationName, category, (text) => {
+                  if (!isMounted) return;
+                  const now = Date.now();
+                  if (now - lastUpdate > 100) { // Throttle updates to avoid excessive re-renders
+                      setReviewContent(text);
+                      lastUpdate = now;
+                      // Show content as soon as we have some text
+                      if (text.length > 5) setLoadingContent(false);
+                  }
+              });
+              if (!isMounted) return;
+              setReviewContent(finalContent);
+              setLoadingContent(false);
+              success = true;
+          } catch (e: any) {
+              if (!isMounted) return;
+              console.error("Error fetching review:", e);
+              const errorMsg = e.message || JSON.stringify(e);
+              
+              if (errorMsg.includes("429") || errorMsg.includes("RESOURCE_EXHAUSTED") || errorMsg.includes("Too Many Requests")) {
+                  setLoadingContent(false); // Disable spinner to show message
+                  setReviewContent("⚠️ **Hệ thống đang quá tải, vui lòng chờ một lát...**\n\n(Hệ thống sẽ tự động thử lại sau 10 giây)");
+                  // Wait 10s before retrying
+                  await new Promise(resolve => setTimeout(resolve, 10000));
+              } else {
+                  setReviewContent(`⚠️ **Đã xảy ra lỗi:** ${errorMsg || "Không thể tải bài viết lúc này."}`);
+                  setLoadingContent(false);
+                  success = true; // Stop retrying for other errors
               }
-          });
-          setReviewContent(finalContent);
-          setLoadingContent(false);
-      } catch (e: any) {
-          console.error("Error fetching review:", e);
-          setReviewContent(`⚠️ **Đã xảy ra lỗi:** ${e.message || "Không thể tải bài viết lúc này."}`);
-      } finally {
-          setLoadingContent(false);
+          }
       }
     };
 
@@ -221,6 +279,10 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
     fetchReview();
     fetchImage();
     fetchWeatherData();
+
+    return () => {
+      isMounted = false;
+    };
   }, [destinationName, imageUrl, category]);
 
   const heroSection = useMemo(() => (
@@ -421,13 +483,25 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
             <div className="lg:col-span-2">
                 <div className="bg-white rounded-3xl shadow-xl p-8 md:p-10 border border-gray-100 h-full">
                     <div className="flex items-center justify-between mb-8 pb-6 border-b border-gray-100">
-                        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                            <Share2 className="w-6 h-6 text-brand-500" />
-                            Thông tin từ AI
+                        <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                            <span className="bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">Thông tin từ AI</span>
                         </h2>
-                        <button className="p-2 rounded-full border border-gray-200 hover:bg-pink-50 text-pink-500 transition-colors">
-                            <Heart className="w-5 h-5" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                            <button className="p-2 rounded-full hover:bg-gray-100 text-gray-400 transition-colors">
+                                <Share2 className="w-5 h-5" />
+                            </button>
+                            <button 
+                                onClick={handleToggleSave}
+                                className={`flex items-center gap-2 px-4 py-2 rounded-full font-medium transition-all ${
+                                    isSaved 
+                                    ? 'bg-indigo-50 text-indigo-600 border border-indigo-200' 
+                                    : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                }`}
+                            >
+                                <Bookmark className={`w-5 h-5 ${isSaved ? 'fill-current' : ''}`} />
+                                {isSaved ? 'Đã lưu' : 'Lưu'}
+                            </button>
+                        </div>
                     </div>
 
                     {loadingContent ? (

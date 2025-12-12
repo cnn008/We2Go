@@ -323,7 +323,8 @@ export const generateDestinationReview = async (
             return data.text || "Không thể tải bài viết lúc này.";
         }
     } catch (error) {
-        return "Đã xảy ra lỗi khi tải bài viết.";
+        console.error("Error in generateDestinationReview:", error);
+        throw error;
     }
 };
 

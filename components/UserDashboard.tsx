@@ -31,6 +31,9 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
     phone: ''
   });
 
+  const [savedPlaces, setSavedPlaces] = useState<any[]>([]);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+
   useEffect(() => {
     const init = async () => {
       const { data } = await supabase.auth.getUser();
@@ -55,6 +58,9 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
         
         // Fetch History
         loadHistory();
+        
+        // Fetch Saved Places
+        loadSavedPlaces();
       }
     };
     init();
@@ -65,6 +71,13 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
       const data = await userService.getSearchHistory();
       setHistory(data);
       setLoadingHistory(false);
+  };
+
+  const loadSavedPlaces = async () => {
+      setLoadingSaved(true);
+      const data = await userService.getSavedPlaces();
+      setSavedPlaces(data);
+      setLoadingSaved(false);
   };
 
   const handleLogout = async () => {
@@ -107,10 +120,14 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
       }
   };
 
-  const SidebarItem = ({ icon: IconComp, label, active, onClick }: any) => (
+  const SidebarItem = ({ icon: IconComp, label, active, onClick, disabled }: any) => (
     <div 
-        onClick={onClick}
-        className={`flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 group ${active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'}`}
+        onClick={!disabled ? onClick : undefined}
+        className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group ${
+            disabled 
+            ? 'opacity-50 cursor-not-allowed text-gray-400' 
+            : 'cursor-pointer ' + (active ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900')
+        }`}
     >
         <IconComp size={20} />
         <span className="font-medium text-sm">{label}</span>
@@ -193,6 +210,13 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
             <div className="flex-1 px-3 py-4 space-y-1">
                 <SidebarItem icon={LayoutDashboard} label="Tổng quan" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
                 <SidebarItem icon={History} label="Lịch sử tra cứu" active={activeTab === 'history'} onClick={() => setActiveTab('history')} />
+                <SidebarItem 
+                    icon={Bookmark} 
+                    label="Địa điểm đã lưu" 
+                    active={activeTab === 'saved'} 
+                    onClick={() => setActiveTab('saved')} 
+                    disabled={savedPlaces.length === 0}
+                />
                 <div className="pt-4 pb-2">
                     <div className="h-px bg-gray-200 mx-2"></div>
                 </div>
@@ -318,10 +342,10 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                 />
                                 <StatCard 
                                     label="Địa điểm đã lưu" 
-                                    value="24" 
+                                    value={savedPlaces.length} 
                                     icon={Bookmark} 
                                     color="text-blue-600 bg-blue-50" 
-                                    trend="+2 mới" 
+                                    trend="Đã lưu" 
                                 />
                                 <StatCard 
                                     label="Lịch sử tra cứu" 
@@ -411,6 +435,60 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                 </div>
                             </div>
                         </>
+                    )}
+
+                    {activeTab === 'saved' && (
+                        <div className="space-y-6">
+                            <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                                <Bookmark size={24} className="text-pink-500" /> Địa điểm đã lưu
+                            </h2>
+                            {/* Saved Places Grid */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {loadingSaved ? (
+                                    <div className="col-span-2 text-center py-12 text-gray-500">Đang tải địa điểm đã lưu...</div>
+                                ) : savedPlaces.length > 0 ? (
+                                    savedPlaces.map((place) => (
+                                        <div 
+                                            key={place.id}
+                                            onClick={() => onSearch(place.name)}
+                                            className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all cursor-pointer group"
+                                        >
+                                            <div className="flex justify-between items-start mb-2">
+                                                <div className="flex items-center gap-2">
+                                                    <div className="p-2 bg-pink-50 text-pink-500 rounded-lg group-hover:bg-pink-100 transition-colors">
+                                                        <Heart size={18} className="fill-current" />
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">{place.name}</h4>
+                                                        <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full capitalize">{place.category}</span>
+                                                    </div>
+                                                </div>
+                                                <button className="text-gray-400 hover:text-red-500 transition-colors" title="Xóa" onClick={async (e) => {
+                                                    e.stopPropagation();
+                                                    if(confirm('Bạn có chắc muốn xóa địa điểm này?')) {
+                                                        await userService.removeSavedPlace(place.name);
+                                                        loadSavedPlaces();
+                                                    }
+                                                }}>
+                                                    <X size={16} />
+                                                </button>
+                                            </div>
+                                            <p className="text-sm text-gray-500 line-clamp-2 pl-11">
+                                                {place.address || `Đã lưu vào ${new Date(place.created_at).toLocaleDateString('vi-VN')}`}
+                                            </p>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="col-span-2 text-center py-12 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                                        <Bookmark className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                                        <p className="text-gray-500">Bạn chưa lưu địa điểm nào.</p>
+                                        <button onClick={() => onBack()} className="mt-4 text-indigo-600 font-medium hover:underline">
+                                            Khám phá ngay
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
                     )}
 
                     {activeTab === 'history' && (

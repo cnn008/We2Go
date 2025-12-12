@@ -22,7 +22,18 @@ create table if not exists public.search_history (
   created_at timestamp with time zone default now()
 );
 
--- 3. Trigger để tự động tạo profile khi đăng ký user mới
+-- 3. Tạo bảng saved_places (Lưu địa điểm yêu thích)
+create table if not exists public.saved_places (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  name text not null,
+  category text not null, -- 'destination', 'hotel', 'restaurant'
+  address text,
+  notes text,
+  created_at timestamp with time zone default now()
+);
+
+-- 4. Trigger để tự động tạo profile khi đăng ký user mới
 create or replace function public.handle_new_user()
 returns trigger as $$
 begin
@@ -45,7 +56,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
--- 4. Helper: Đảm bảo profile tồn tại (fix lỗi user cũ không có profile)
+-- 5. Helper: Đảm bảo profile tồn tại (fix lỗi user cũ không có profile)
 create or replace function ensure_user_profile_exists(user_uuid uuid)
 returns void as $$
 begin
@@ -63,7 +74,7 @@ begin
 end;
 $$ language plpgsql security definer;
 
--- 5. Function reset daily credits (Đã update: Tự động tạo profile nếu thiếu)
+-- 6. Function reset daily credits (Đã update: Tự động tạo profile nếu thiếu)
 create or replace function reset_daily_credits_if_needed(user_uuid uuid)
 returns void as $$
 declare
@@ -85,7 +96,7 @@ begin
 end;
 $$ language plpgsql security definer;
 
--- 6. Function trừ credit (Đã update: Tự động tạo profile nếu thiếu)
+-- 7. Function trừ credit (Đã update: Tự động tạo profile nếu thiếu)
 create or replace function deduct_credit(user_uuid uuid)
 returns boolean as $$
 declare
@@ -114,7 +125,7 @@ begin
 end;
 $$ language plpgsql security definer;
 
--- 7. Function nạp gói Plus (Đã update: Tự động tạo profile nếu thiếu)
+-- 8. Function nạp gói Plus (Đã update: Tự động tạo profile nếu thiếu)
 create or replace function upgrade_to_plus(user_uuid uuid)
 returns void as $$
 begin
@@ -129,15 +140,19 @@ begin
 end;
 $$ language plpgsql security definer;
 
--- 8. Enable RLS (Row Level Security)
+-- 9. Enable RLS (Row Level Security)
 alter table public.profiles enable row level security;
 alter table public.search_history enable row level security;
+alter table public.saved_places enable row level security;
 
 -- Drop policies if they exist to avoid error
 drop policy if exists "Users can view own profile" on public.profiles;
 drop policy if exists "Users can update own profile" on public.profiles;
 drop policy if exists "Users can view own history" on public.search_history;
 drop policy if exists "Users can insert own history" on public.search_history;
+drop policy if exists "Users can view own saved places" on public.saved_places;
+drop policy if exists "Users can insert own saved places" on public.saved_places;
+drop policy if exists "Users can delete own saved places" on public.saved_places;
 
 -- Policy: Users can view/edit their own profile
 create policy "Users can view own profile" on public.profiles
@@ -150,3 +165,11 @@ create policy "Users can view own history" on public.search_history
   for select using (auth.uid() = user_id);
 create policy "Users can insert own history" on public.search_history
   for insert with check (auth.uid() = user_id);
+
+-- Policy: Users can manage their saved places
+create policy "Users can view own saved places" on public.saved_places
+  for select using (auth.uid() = user_id);
+create policy "Users can insert own saved places" on public.saved_places
+  for insert with check (auth.uid() = user_id);
+create policy "Users can delete own saved places" on public.saved_places
+  for delete using (auth.uid() = user_id);

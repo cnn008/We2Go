@@ -6,6 +6,7 @@ import AIPlanner from './components/AIPlanner';
 import Footer from './components/Footer';
 import ReviewPage from './components/ReviewPage';
 import UserDashboard from './components/UserDashboard';
+import ForumPage from './components/ForumPage';
 import { ViewState, Destination } from './types';
 import { POPULAR_DESTINATIONS } from './constants';
 
@@ -27,11 +28,13 @@ const App: React.FC = () => {
     const path = window.location.pathname;
     if (path === '/dashboard') setCurrentView(ViewState.USER);
     else if (path === '/planner') setCurrentView(ViewState.PLANNER);
+    else if (path === '/forum') setCurrentView(ViewState.FORUM);
     else setCurrentView(ViewState.HOME);
     const onPop = () => {
       const p = window.location.pathname;
       if (p === '/dashboard') setCurrentView(ViewState.USER);
       else if (p === '/planner') setCurrentView(ViewState.PLANNER);
+      else if (p === '/forum') setCurrentView(ViewState.FORUM);
       else setCurrentView(ViewState.HOME);
     };
     window.addEventListener('popstate', onPop);
@@ -40,7 +43,11 @@ const App: React.FC = () => {
 
   const navigate = (view: ViewState) => {
     setCurrentView(view);
-    const url = view === ViewState.USER ? '/dashboard' : view === ViewState.PLANNER ? '/planner' : '/';
+    let url = '/';
+    if (view === ViewState.USER) url = '/dashboard';
+    else if (view === ViewState.PLANNER) url = '/planner';
+    else if (view === ViewState.FORUM) url = '/forum';
+    
     window.history.pushState({}, '', url);
   };
 
@@ -159,6 +166,10 @@ const App: React.FC = () => {
 
         {currentView === ViewState.USER && (
           <UserDashboard onBack={() => navigate(ViewState.HOME)} onSearch={handleSearch} />
+        )}
+
+        {currentView === ViewState.FORUM && (
+          <ForumPage onBack={() => navigate(ViewState.HOME)} />
         )}
       </main>
 

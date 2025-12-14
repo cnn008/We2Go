@@ -59,11 +59,11 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
   };
 
   const navClass = `fixed w-full z-50 transition-all duration-300 ${isScrolled || currentView !== ViewState.HOME
-    ? 'bg-white shadow-md py-3 text-gray-800'
-    : 'bg-transparent py-5 text-white'
+      ? 'bg-white/80 backdrop-blur-md shadow-lg py-3 text-gray-800'
+      : 'bg-black/20 backdrop-blur-md py-5 text-white'
     }`;
 
-  const linkClass = `hover:text-brand-500 transition-colors cursor-pointer font-medium ${isScrolled || currentView !== ViewState.HOME ? 'text-gray-600' : 'text-white/90'
+  const linkClass = `hover:text-brand-500 transition-colors cursor-pointer font-medium ${isScrolled || currentView !== ViewState.HOME ? 'text-gray-700' : 'text-white/90'
     }`;
 
   return (

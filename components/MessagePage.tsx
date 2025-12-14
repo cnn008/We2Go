@@ -82,7 +82,7 @@ const MessagePage: React.FC<Props> = ({ onBack }) => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen bg-gray-50 pt-20">
             {/* Header */}
             <header className="bg-white shadow-sm sticky top-0 z-40">
                 <div className="max-w-4xl mx-auto px-4 py-4">

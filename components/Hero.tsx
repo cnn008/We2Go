@@ -28,7 +28,7 @@ const Hero: React.FC<HeroProps> = ({ onSearch }) => {
   ];
 
   return (
-    <div className="relative h-[85vh] w-full flex items-center justify-center overflow-hidden pt-20">
+    <div className="relative h-[100vh] w-full flex items-center justify-center overflow-hidden">
       {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <img
@@ -56,8 +56,8 @@ const Hero: React.FC<HeroProps> = ({ onSearch }) => {
               key={cat.id}
               onClick={() => setCategory(cat.id)}
               className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all ${category === cat.id
-                  ? 'bg-white text-brand-600 shadow-lg'
-                  : 'bg-black/30 text-white hover:bg-black/40 backdrop-blur-sm'
+                ? 'bg-white text-brand-600 shadow-lg'
+                : 'bg-black/30 text-white hover:bg-black/40 backdrop-blur-sm'
                 }`}
             >
               <cat.icon size={16} />

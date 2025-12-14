@@ -59,8 +59,8 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
   };
 
   const navClass = `fixed w-full z-50 transition-all duration-300 ${isScrolled || currentView !== ViewState.HOME
-      ? 'bg-white shadow-md py-3 text-gray-800'
-      : 'bg-transparent py-5 text-white'
+    ? 'bg-white shadow-md py-3 text-gray-800'
+    : 'bg-transparent py-5 text-white'
     }`;
 
   const linkClass = `hover:text-brand-500 transition-colors cursor-pointer font-medium ${isScrolled || currentView !== ViewState.HOME ? 'text-gray-600' : 'text-white/90'
@@ -78,7 +78,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
             <img
               src="/we2go-removebg-preview.png"
               alt="We2Go"
-              className={`h-36 w-auto ${isScrolled || currentView !== ViewState.HOME ? '' : 'drop-shadow-md'}`}
+              className={`h-12 w-auto ${isScrolled || currentView !== ViewState.HOME ? '' : 'drop-shadow-md'}`}
             />
             <span className={`text-xl font-serif font-bold ${isScrolled || currentView !== ViewState.HOME ? 'text-brand-900' : 'text-white'
               }`}>
@@ -116,8 +116,8 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
                 </div>
               ) : (
                 <button onClick={handleLogin} className={`px-5 py-2 rounded-full font-semibold transition-all ${isScrolled || currentView !== ViewState.HOME
-                    ? 'bg-brand-600 text-white hover:bg-brand-700'
-                    : 'bg-white text-brand-600 hover:bg-gray-100'
+                  ? 'bg-brand-600 text-white hover:bg-brand-700'
+                  : 'bg-white text-brand-600 hover:bg-gray-100'
                   }`}>
                   Đăng nhập
                 </button>

@@ -207,7 +207,7 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                 {isSidebarOpen && <span className="font-bold text-lg tracking-tight text-gray-900">We2Go</span>}
             </div>
 
-            <div className="flex-1 px-3 py-4 space-y-1">
+            <div className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
                 <SidebarItem icon={LayoutDashboard} label="Tổng quan" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
                 <SidebarItem icon={History} label="Lịch sử tra cứu" active={activeTab === 'history'} onClick={() => setActiveTab('history')} />
                 <SidebarItem 

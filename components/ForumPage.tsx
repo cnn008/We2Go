@@ -18,7 +18,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
     const [newPostTags, setNewPostTags] = useState("");
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [user, setUser] = useState<any>(null);
-    
+
     // Comments State
     const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
     const [comments, setComments] = useState<{ [postId: string]: ForumComment[] }>({});
@@ -26,7 +26,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
     const [loadingComments, setLoadingComments] = useState(false);
 
     // Chat & Friend States
-    const [activeChatFriend, setActiveChatFriend] = useState<{id: string, name: string, avatar: string} | null>(null);
+    const [activeChatFriend, setActiveChatFriend] = useState<{ id: string, name: string, avatar: string } | null>(null);
 
     useEffect(() => {
         loadPosts();
@@ -123,7 +123,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
 
         try {
             const newComment = await socialService.createComment(postId, commentInput);
-            
+
             // Update comments list
             setComments(prev => ({
                 ...prev,
@@ -131,7 +131,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
             }));
 
             // Update post comment count (optimistic)
-            setPosts(prev => prev.map(p => 
+            setPosts(prev => prev.map(p =>
                 p.id === postId ? { ...p, comments_count: (p.comments_count || 0) + 1 } : p
             ));
 
@@ -166,7 +166,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-100 pt-20 pb-10 px-4">
+        <div className="min-h-screen bg-gray-100 pt-24 pb-10 px-4">
             <div className="max-w-2xl mx-auto">
                 {/* Header with Prominent Create Button */}
                 <div className="flex justify-between items-center mb-6">
@@ -174,7 +174,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                         <h1 className="text-2xl font-bold text-gray-900">Diễn đàn cộng đồng</h1>
                         <p className="text-gray-500 text-sm">Chia sẻ kinh nghiệm, kết nối bạn bè</p>
                     </div>
-                    <button 
+                    <button
                         onClick={() => setCreateModalOpen(true)}
                         className="bg-brand-600 text-white px-5 py-2.5 rounded-full font-bold shadow-lg hover:bg-brand-700 transition-all flex items-center gap-2 transform hover:scale-105 active:scale-95"
                     >
@@ -191,13 +191,13 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                 <h3 className="font-bold text-lg text-white">Tạo chủ đề mới</h3>
                                 <button onClick={() => setCreateModalOpen(false)} className="text-gray-400 hover:text-white transition-colors"><X size={24} /></button>
                             </div>
-                            
+
                             <div className="p-6 overflow-y-auto custom-scrollbar">
                                 {/* Title Input */}
                                 <div className="mb-4">
                                     <label className="block text-sm font-semibold text-gray-700 mb-1">Tiêu đề</label>
-                                    <input 
-                                        type="text" 
+                                    <input
+                                        type="text"
                                         className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all"
                                         placeholder="Nhập tiêu đề bài viết..."
                                         value={newPostTitle}
@@ -208,8 +208,8 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                 {/* Tags Input */}
                                 <div className="mb-4">
                                     <label className="block text-sm font-semibold text-gray-700 mb-1">Tag chủ đề</label>
-                                    <input 
-                                        type="text" 
+                                    <input
+                                        type="text"
                                         className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-all"
                                         placeholder="Mỗi tag cách nhau bởi dấu phẩy (ví dụ: du lịch, kinh nghiệm, hỏi đáp)"
                                         value={newPostTags}
@@ -229,17 +229,17 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                 </div>
 
                                 {/* Editor Area */}
-                                <textarea 
+                                <textarea
                                     className="w-full h-64 p-4 bg-white border border-gray-300 rounded-b-lg border-t-0 focus:outline-none focus:ring-2 focus:ring-brand-500/20 resize-none text-gray-800 font-mono text-sm leading-relaxed"
                                     placeholder="Nội dung bài viết..."
                                     value={newPostContent}
                                     onChange={(e) => setNewPostContent(e.target.value)}
                                 ></textarea>
-                                
+
                                 {selectedFile && (
                                     <div className="mt-4 relative inline-block group animate-fade-in">
                                         <img src={URL.createObjectURL(selectedFile)} alt="Preview" className="h-32 w-auto rounded-lg border border-gray-200 shadow-md" />
-                                        <button 
+                                        <button
                                             onClick={() => setSelectedFile(null)}
                                             className="absolute -top-2 -right-2 bg-white text-red-500 p-1.5 rounded-full shadow-lg hover:bg-red-50 transition-colors border border-gray-100"
                                         >
@@ -256,7 +256,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                     <span className="text-sm font-medium">Thêm ảnh</span>
                                     <input type="file" className="hidden" accept="image/*" onChange={(e) => e.target.files && setSelectedFile(e.target.files[0])} />
                                 </label>
-                                <button 
+                                <button
                                     onClick={handleCreatePost}
                                     disabled={!newPostContent.trim() && !selectedFile}
                                     className="bg-brand-600 text-white px-8 py-2.5 rounded-lg font-bold hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
@@ -271,7 +271,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                 {/* Posts Feed */}
                 <div className="space-y-6">
                     {loading ? (
-                        [1,2,3].map(i => (
+                        [1, 2, 3].map(i => (
                             <div key={i} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 animate-pulse">
                                 <div className="flex gap-4 mb-4">
                                     <div className="w-10 h-10 bg-gray-200 rounded-full"></div>
@@ -290,9 +290,9 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                     {/* Post Header */}
                                     <div className="flex justify-between items-start mb-4">
                                         <div className="flex gap-3 group relative cursor-pointer">
-                                            <img 
-                                                src={post.user?.avatar_url || `https://ui-avatars.com/api/?name=${post.user?.name}&background=random`} 
-                                                alt={post.user?.name} 
+                                            <img
+                                                src={post.user?.avatar_url || `https://ui-avatars.com/api/?name=${post.user?.name}&background=random`}
+                                                alt={post.user?.name}
                                                 className="w-10 h-10 rounded-full object-cover border border-gray-100"
                                             />
                                             <div>
@@ -307,17 +307,17 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                             {/* User Quick Actions Tooltip */}
                                             <div className="absolute top-10 left-0 bg-white shadow-xl rounded-xl p-2 w-48 z-10 hidden group-hover:block border border-gray-100 animate-fade-in">
                                                 <div className="flex flex-col gap-1">
-                                                    <button 
+                                                    <button
                                                         onClick={(e) => { e.stopPropagation(); handleFriendAction(post.user_id, 'add'); }}
                                                         className="flex items-center gap-3 text-sm text-gray-700 hover:text-brand-600 hover:bg-brand-50 p-2 rounded-lg transition-colors text-left font-medium"
                                                     >
                                                         <UserPlus size={16} /> Kết bạn
                                                     </button>
-                                                    <button 
+                                                    <button
                                                         onClick={(e) => { e.stopPropagation(); handleFriendAction(post.user_id, 'chat'); }}
                                                         className="flex items-center gap-3 text-sm text-gray-700 hover:text-brand-600 hover:bg-brand-50 p-2 rounded-lg transition-colors text-left font-medium"
                                                     >
-                                                        <MessageCircle size={16} /> Nhắn tin
+                                                        Nhắn tin
                                                     </button>
                                                 </div>
                                             </div>
@@ -328,7 +328,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                     {/* Post Content */}
                                     <div className="mb-4">
                                         {post.title && <h3 className="text-xl font-bold text-gray-900 mb-2">{post.title}</h3>}
-                                        
+
                                         {post.tags && post.tags.length > 0 && (
                                             <div className="flex flex-wrap gap-2 mb-3">
                                                 {post.tags.map((tag, idx) => (
@@ -342,7 +342,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                         <div className="text-gray-800 text-[15px] prose prose-slate max-w-none">
                                             <ReactMarkdown>{post.content}</ReactMarkdown>
                                         </div>
-                                        
+
                                         {post.image_url && (
                                             <img src={post.image_url} alt="Post content" className="mt-3 rounded-xl w-full h-auto max-h-[500px] object-cover border border-gray-100 shadow-sm" />
                                         )}
@@ -350,20 +350,18 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
 
                                     {/* Post Actions */}
                                     <div className="flex items-center gap-6 pt-4 border-t border-gray-50">
-                                        <button 
+                                        <button
                                             onClick={() => handleLike(post)}
-                                            className={`flex items-center gap-2 text-sm font-medium transition-colors ${
-                                                post.is_liked_by_me ? 'text-red-500' : 'text-gray-500 hover:text-red-500'
-                                            }`}
+                                            className={`flex items-center gap-2 text-sm font-medium transition-colors ${post.is_liked_by_me ? 'text-red-500' : 'text-gray-500 hover:text-red-500'
+                                                }`}
                                         >
                                             <Heart size={20} className={post.is_liked_by_me ? 'fill-current' : ''} />
                                             {post.likes_count > 0 ? post.likes_count : 'Thích'}
                                         </button>
-                                        <button 
+                                        <button
                                             onClick={() => toggleComments(post.id)}
-                                            className={`flex items-center gap-2 text-sm font-medium transition-colors ${
-                                                expandedPostId === post.id ? 'text-brand-600' : 'text-gray-500 hover:text-brand-600'
-                                            }`}
+                                            className={`flex items-center gap-2 text-sm font-medium transition-colors ${expandedPostId === post.id ? 'text-brand-600' : 'text-gray-500 hover:text-brand-600'
+                                                }`}
                                         >
                                             <MessageSquare size={20} />
                                             {post.comments_count > 0 ? `${post.comments_count} Bình luận` : 'Bình luận'}
@@ -380,21 +378,21 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                     <div className="bg-gray-50 border-t border-gray-100 p-4 animate-fade-in">
                                         {/* Comment Input */}
                                         <div className="flex gap-3 mb-4">
-                                            <img 
-                                                src={user?.user_metadata?.avatar_url || "https://via.placeholder.com/32"} 
-                                                alt="My Avatar" 
+                                            <img
+                                                src={user?.user_metadata?.avatar_url || "https://via.placeholder.com/32"}
+                                                alt="My Avatar"
                                                 className="w-8 h-8 rounded-full border border-gray-200"
                                             />
                                             <div className="flex-1 relative">
-                                                <input 
-                                                    type="text" 
-                                                    placeholder="Viết bình luận..." 
+                                                <input
+                                                    type="text"
+                                                    placeholder="Viết bình luận..."
                                                     className="w-full pl-4 pr-10 py-2 bg-white rounded-full border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500/50 text-sm"
                                                     value={commentInput}
                                                     onChange={(e) => setCommentInput(e.target.value)}
                                                     onKeyDown={(e) => e.key === 'Enter' && handleSendComment(post.id)}
                                                 />
-                                                <button 
+                                                <button
                                                     onClick={() => handleSendComment(post.id)}
                                                     disabled={!commentInput.trim()}
                                                     className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 text-brand-600 hover:bg-brand-50 rounded-full disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -411,9 +409,9 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                             ) : comments[post.id]?.length > 0 ? (
                                                 comments[post.id].map(comment => (
                                                     <div key={comment.id} className="flex gap-3">
-                                                        <img 
-                                                            src={comment.user?.avatar_url || `https://ui-avatars.com/api/?name=${comment.user?.name}&background=random`} 
-                                                            alt={comment.user?.name} 
+                                                        <img
+                                                            src={comment.user?.avatar_url || `https://ui-avatars.com/api/?name=${comment.user?.name}&background=random`}
+                                                            alt={comment.user?.name}
                                                             className="w-8 h-8 rounded-full border border-gray-200 flex-shrink-0"
                                                         />
                                                         <div className="flex-1">
@@ -422,7 +420,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                                                 <p className="text-sm text-gray-800">{comment.content}</p>
                                                             </div>
                                                             <div className="text-[10px] text-gray-400 mt-1 ml-2">
-                                                                {new Date(comment.created_at).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})} • {new Date(comment.created_at).toLocaleDateString('vi-VN')}
+                                                                {new Date(comment.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} • {new Date(comment.created_at).toLocaleDateString('vi-VN')}
                                                             </div>
                                                         </div>
                                                     </div>
@@ -442,7 +440,7 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                             </div>
                             <h3 className="text-xl font-bold text-gray-900 mb-2">Chưa có chủ đề nào</h3>
                             <p className="text-gray-500 mb-8 max-w-xs mx-auto">Cộng đồng đang chờ đợi câu chuyện thú vị từ bạn. Hãy bắt đầu ngay!</p>
-                            <button 
+                            <button
                                 onClick={() => setCreateModalOpen(true)}
                                 className="bg-brand-600 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:bg-brand-700 hover:shadow-xl transition-all transform hover:-translate-y-1"
                             >
@@ -455,11 +453,11 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
 
             {/* Chat Window Overlay */}
             {activeChatFriend && (
-                <ChatWindow 
-                    friendId={activeChatFriend.id} 
+                <ChatWindow
+                    friendId={activeChatFriend.id}
                     friendName={activeChatFriend.name}
                     friendAvatar={activeChatFriend.avatar}
-                    onClose={() => setActiveChatFriend(null)} 
+                    onClose={() => setActiveChatFriend(null)}
                 />
             )}
         </div>

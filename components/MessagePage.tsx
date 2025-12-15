@@ -82,7 +82,7 @@ const MessagePage: React.FC<Props> = ({ onBack }) => {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 pt-20">
+        <div className="min-h-screen bg-gray-50 pt-24">
             {/* Header */}
             <header className="bg-white shadow-sm sticky top-0 z-40">
                 <div className="max-w-4xl mx-auto px-4 py-4">
@@ -94,7 +94,6 @@ const MessagePage: React.FC<Props> = ({ onBack }) => {
                             <ArrowLeft size={24} className="text-gray-600" />
                         </button>
                         <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                            <MessageCircle className="text-indigo-600" size={28} />
                             Nhắn tin
                         </h1>
                     </div>

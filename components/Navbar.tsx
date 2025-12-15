@@ -59,11 +59,11 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
   };
 
   const navClass = `fixed w-full z-50 transition-all duration-300 ${isScrolled || currentView !== ViewState.HOME
-      ? 'bg-white/80 backdrop-blur-md shadow-lg py-3 text-gray-800'
-      : 'bg-black/20 backdrop-blur-md py-5 text-white'
+    ? 'bg-white shadow-md py-3 text-gray-800'
+    : 'bg-transparent py-5 text-white'
     }`;
 
-  const linkClass = `hover:text-brand-500 transition-colors cursor-pointer font-medium ${isScrolled || currentView !== ViewState.HOME ? 'text-gray-700' : 'text-white/90'
+  const linkClass = `hover:text-brand-500 transition-colors cursor-pointer font-medium ${isScrolled || currentView !== ViewState.HOME ? 'text-gray-600' : 'text-white/90'
     }`;
 
   return (
@@ -82,7 +82,7 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
             />
             <span className={`text-xl font-serif font-bold ${isScrolled || currentView !== ViewState.HOME ? 'text-brand-900' : 'text-white'
               }`}>
-              Khám phá thế giới của bạn bằng AI
+              Khám phá thế giới bằng AI
             </span>
           </div>
 
@@ -93,7 +93,6 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
             <span onClick={() => onChangeView(ViewState.FORUM)} className={linkClass}>Diễn đàn</span>
             {userEmail && (
               <span onClick={() => onChangeView(ViewState.MESSAGE)} className={`${linkClass} flex items-center gap-1`}>
-                <MessageCircle size={18} />
                 Nhắn tin
               </span>
             )}
@@ -142,7 +141,6 @@ const Navbar: React.FC<NavbarProps> = ({ currentView, onChangeView }) => {
           <span onClick={() => { onChangeView(ViewState.FORUM); setIsMobileMenuOpen(false) }} className="block py-2 font-medium">Diễn đàn</span>
           {userEmail && (
             <span onClick={() => { onChangeView(ViewState.MESSAGE); setIsMobileMenuOpen(false) }} className="block py-2 font-medium flex items-center gap-2">
-              <MessageCircle size={18} />
               Nhắn tin
             </span>
           )}

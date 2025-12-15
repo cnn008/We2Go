@@ -447,7 +447,7 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
     ), [currentWeather, forecast]);
 
     return (
-        <div className="min-h-screen bg-white pt-20">
+        <div className="min-h-screen bg-white pt-24">
             {/* Lightbox Modal */}
             {isLightboxOpen && displayImage && (
                 <div
@@ -493,8 +493,8 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
                                     <button
                                         onClick={handleToggleSave}
                                         className={`flex items-center gap-2 px-4 py-2 rounded-full font-medium transition-all ${isSaved
-                                                ? 'bg-indigo-50 text-indigo-600 border border-indigo-200'
-                                                : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'
+                                            ? 'bg-indigo-50 text-indigo-600 border border-indigo-200'
+                                            : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'
                                             }`}
                                     >
                                         <Bookmark className={`w-5 h-5 ${isSaved ? 'fill-current' : ''}`} />
@@ -537,8 +537,8 @@ const ReviewPage: React.FC<ReviewPageProps> = ({
                                     {chatHistory.map((msg, idx) => (
                                         <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                             <div className={`max-w-[80%] rounded-xl p-3 text-sm ${msg.role === 'user'
-                                                    ? 'bg-brand-500 text-white rounded-tr-none'
-                                                    : 'bg-white text-gray-700 border border-gray-200 rounded-tl-none shadow-sm'
+                                                ? 'bg-brand-500 text-white rounded-tr-none'
+                                                : 'bg-white text-gray-700 border border-gray-200 rounded-tl-none shadow-sm'
                                                 }`}>
                                                 <BufferedMarkdown content={msg.content} />
                                             </div>

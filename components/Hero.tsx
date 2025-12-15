@@ -28,7 +28,7 @@ const Hero: React.FC<HeroProps> = ({ onSearch }) => {
   ];
 
   return (
-    <div className="relative h-[100vh] w-full flex items-center justify-center overflow-hidden pt-20">
+    <div className="relative h-[100vh] w-full flex items-center justify-center overflow-hidden pt-24">
       {/* Background Image with Overlay */}
       <div className="absolute inset-0 z-0">
         <img

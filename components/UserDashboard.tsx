@@ -322,20 +322,35 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch, initialTab, onNaviga
             </div>
 
             <div className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
-                <SidebarItem icon={LayoutDashboard} label="Tổng quan" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
-                <SidebarItem icon={Users} label="Bạn bè" active={activeTab === 'friends'} onClick={() => setActiveTab('friends')} />
-                <SidebarItem icon={History} label="Lịch sử tra cứu" active={activeTab === 'history'} onClick={() => setActiveTab('history')} />
+                <SidebarItem icon={LayoutDashboard} label="Tổng quan" active={activeTab === 'dashboard'} onClick={() => {
+                    setActiveTab('dashboard');
+                    if (onNavigate) onNavigate(ViewState.USER, { tab: 'dashboard' });
+                }} />
+                <SidebarItem icon={Users} label="Bạn bè" active={activeTab === 'friends'} onClick={() => {
+                    setActiveTab('friends');
+                    if (onNavigate) onNavigate(ViewState.USER, { tab: 'friends' });
+                }} />
+                <SidebarItem icon={History} label="Lịch sử tra cứu" active={activeTab === 'history'} onClick={() => {
+                    setActiveTab('history');
+                    if (onNavigate) onNavigate(ViewState.USER, { tab: 'history' });
+                }} />
                 <SidebarItem 
                     icon={Bookmark} 
                     label="Địa điểm đã lưu" 
                     active={activeTab === 'saved'} 
-                    onClick={() => setActiveTab('saved')} 
+                    onClick={() => {
+                        setActiveTab('saved');
+                        if (onNavigate) onNavigate(ViewState.USER, { tab: 'saved' });
+                    }} 
                     disabled={savedPlaces.length === 0}
                 />
                 <div className="pt-4 pb-2">
                     <div className="h-px bg-gray-200 mx-2"></div>
                 </div>
-                <SidebarItem icon={Settings} label="Cài đặt" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
+                <SidebarItem icon={Settings} label="Cài đặt" active={activeTab === 'settings'} onClick={() => {
+                    setActiveTab('settings');
+                    if (onNavigate) onNavigate(ViewState.USER, { tab: 'settings' });
+                }} />
                 
                 {/* Credit Info Box */}
                 <div className="mt-6 mx-2 p-4 bg-indigo-50 rounded-xl border border-indigo-100">

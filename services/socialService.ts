@@ -230,11 +230,16 @@ export const socialService = {
         const { data, error } = await supabase
             .from('friendships')
             .select('*')
-            .or(`and(requester_id.eq.${user.id},receiver_id.eq.${targetUserId}),and(requester_id.eq.${targetUserId},receiver_id.eq.${user.id})`)
-            .single();
+            .or(`and(requester_id.eq.${user.id},receiver_id.eq.${targetUserId}),and(requester_id.eq.${targetUserId},receiver_id.eq.${user.id})`);
 
-        if (error || !data) return { status: 'none' };
-        return { status: data.status, friendship_id: data.id };
+        if (error || !data || data.length === 0) return { status: 'none' };
+        
+        // Check if any record is accepted
+        const accepted = data.find(f => f.status === 'accepted');
+        if (accepted) return { status: 'accepted', friendship_id: accepted.id };
+
+        // Otherwise return the first one (likely pending)
+        return { status: data[0].status, friendship_id: data[0].id };
     },
 
     async sendFriendRequest(targetUserId: string): Promise<void> {

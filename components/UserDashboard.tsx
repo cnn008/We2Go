@@ -3,9 +3,9 @@ import { supabase } from '../lib/supabaseClient';
 import { userService, UserProfile, SearchHistoryItem, SavedPlace } from '../services/userService';
 import { socialService, FriendProfile } from '../services/socialService';
 import { 
-  Map, LayoutDashboard, History, Heart, Calendar, Settings, 
+  LayoutDashboard, History, Heart, Settings, 
   PanelLeft, PanelLeftClose, Search, Bell, Sparkles, MapPin, 
-  Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy, Building2, Users, MessageSquare, ThumbsUp, UserPlus
+  Utensils, Bookmark, Star, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy, Building2, Users, MessageSquare, ThumbsUp, UserPlus
 } from 'lucide-react';
 
 import { ViewState } from '../types';

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Image as ImageIcon, Paperclip, X, MoreHorizontal, Smile } from 'lucide-react';
+import { Send, Image as ImageIcon, Paperclip, X, MoreHorizontal, Smile, Lock } from 'lucide-react';
+import EmojiPicker from 'emoji-picker-react';
 import { socialService, ChatMessage } from '../services/socialService';
 import { supabase } from '../lib/supabaseClient';
 
@@ -16,10 +17,15 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
     const [isTyping, setIsTyping] = useState(false);
     const [isFriendTyping, setIsFriendTyping] = useState(false);
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+    const [isFriend, setIsFriend] = useState<boolean>(false);
+    const [isLoadingFriendStatus, setIsLoadingFriendStatus] = useState(true);
+
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const friendTypingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const myIdRef = useRef<string | null>(null);
+    const emojiPickerRef = useRef<HTMLDivElement>(null);
 
     // Scroll to bottom
     const scrollToBottom = () => {
@@ -30,22 +36,53 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
         scrollToBottom();
     }, [messages, isFriendTyping]);
 
+    // Handle clicking outside emoji picker
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target as Node)) {
+                setShowEmojiPicker(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
+
     useEffect(() => {
         const init = async () => {
             const { data: { user } } = await supabase.auth.getUser();
             if (user) myIdRef.current = user.id;
+
+            // Check friendship status
+            setIsLoadingFriendStatus(true);
+            try {
+                const { status } = await socialService.getFriendStatus(friendId);
+                setIsFriend(status === 'accepted');
+            } catch (error) {
+                console.error("Error checking friend status", error);
+                setIsFriend(false);
+            } finally {
+                setIsLoadingFriendStatus(false);
+            }
 
             // Load initial messages
             const history = await socialService.getMessages(friendId);
             setMessages(history);
 
             // Subscribe to new messages
+            // We use a broader subscription to ensure we catch messages
             const subscription = socialService.subscribeToMessages(friendId, (msg) => {
-                setMessages(prev => [...prev, msg]);
+                setMessages(prev => {
+                    // Avoid duplicates
+                    if (prev.some(m => m.id === msg.id)) return prev;
+                    return [...prev, msg];
+                });
                 // If message received, friend stopped typing
                 setIsFriendTyping(false);
                 if (friendTypingTimeoutRef.current) clearTimeout(friendTypingTimeoutRef.current);
-            }, user.id);
+            }, user?.id || "");
 
             // Subscribe to typing indicators via Presence/Broadcast
             const channel = supabase.channel(`typing:${friendId}`)
@@ -56,8 +93,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
                             setIsFriendTyping(true);
                             // Clear existing timeout
                             if (friendTypingTimeoutRef.current) clearTimeout(friendTypingTimeoutRef.current);
-                            // Set 2 minute timeout as requested (or standard timeout)
-                            // The user requested: "hiển thị ... cho đến khi ... A quá 2 phút mà chưa gửi"
+                            // Set 2 minute timeout as requested
                             friendTypingTimeoutRef.current = setTimeout(() => {
                                 setIsFriendTyping(false);
                             }, 120000); // 2 minutes
@@ -78,6 +114,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
     }, [friendId]);
 
     const handleSendMessage = async () => {
+        if (!isFriend) return; // Prevent sending if not friends
         if ((!newMessage.trim() && !selectedFile) || !myIdRef.current) return;
 
         const tempId = Math.random().toString();
@@ -100,6 +137,7 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
         // Reset input immediately
         setNewMessage("");
         setSelectedFile(null);
+        setShowEmojiPicker(false);
         handleTyping(false); // Stop typing status
 
         try {
@@ -120,6 +158,10 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
             }
             alert("Gửi tin nhắn thất bại");
         }
+    };
+
+    const handleEmojiClick = (emojiObject: any) => {
+        setNewMessage(prev => prev + emojiObject.emoji);
     };
 
     const handleTyping = async (typing: boolean) => {
@@ -226,42 +268,63 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
             </div>
 
             {/* Input Area */}
-            <div className="p-3 bg-white border-t border-gray-100">
-                {selectedFile && (
-                    <div className="flex items-center gap-2 mb-2 p-2 bg-indigo-50 rounded-lg text-xs text-indigo-700">
-                        <Paperclip size={14} />
-                        <span className="truncate max-w-[200px]">{selectedFile.name}</span>
-                        <button onClick={() => setSelectedFile(null)} className="ml-auto hover:text-red-500"><X size={14} /></button>
+            <div className="p-3 bg-white border-t border-gray-100 relative">
+                {isLoadingFriendStatus ? (
+                     <div className="flex justify-center items-center p-2 text-sm text-gray-500">
+                        Đang tải trạng thái...
                     </div>
+                ) : !isFriend ? (
+                    <div className="flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg border border-gray-200 text-center">
+                        <Lock className="w-6 h-6 text-gray-400 mb-2" />
+                        <p className="text-sm text-gray-500 font-medium">Chưa kết bạn với người dùng này</p>
+                    </div>
+                ) : (
+                    <>
+                        {showEmojiPicker && (
+                            <div ref={emojiPickerRef} className="absolute bottom-16 right-4 z-50 shadow-2xl rounded-xl">
+                                <EmojiPicker onEmojiClick={handleEmojiClick} width={300} height={400} />
+                            </div>
+                        )}
+                        {selectedFile && (
+                            <div className="flex items-center gap-2 mb-2 p-2 bg-indigo-50 rounded-lg text-xs text-indigo-700">
+                                <Paperclip size={14} />
+                                <span className="truncate max-w-[200px]">{selectedFile.name}</span>
+                                <button onClick={() => setSelectedFile(null)} className="ml-auto hover:text-red-500"><X size={14} /></button>
+                            </div>
+                        )}
+                        <div className="flex items-center gap-2">
+                            <label className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-gray-100 rounded-full cursor-pointer transition-colors">
+                                <input type="file" className="hidden" onChange={(e) => e.target.files && setSelectedFile(e.target.files[0])} />
+                                <ImageIcon size={20} />
+                            </label>
+                            <div className="relative flex-1">
+                                <input
+                                    type="text"
+                                    value={newMessage}
+                                    onChange={onInputChange}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') handleSendMessage();
+                                    }}
+                                    placeholder="Nhập tin nhắn..."
+                                    className="w-full pl-4 pr-10 py-2 bg-gray-100 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-sm text-gray-800"
+                                />
+                                <button 
+                                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500 transition-colors"
+                                >
+                                    <Smile size={18} />
+                                </button>
+                            </div>
+                            <button
+                                onClick={handleSendMessage}
+                                disabled={!newMessage.trim() && !selectedFile}
+                                className="p-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-indigo-200 transform active:scale-95"
+                            >
+                                <Send size={18} />
+                            </button>
+                        </div>
+                    </>
                 )}
-                <div className="flex items-center gap-2">
-                    <label className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-gray-100 rounded-full cursor-pointer transition-colors">
-                        <input type="file" className="hidden" onChange={(e) => e.target.files && setSelectedFile(e.target.files[0])} />
-                        <ImageIcon size={20} />
-                    </label>
-                    <div className="relative flex-1">
-                        <input
-                            type="text"
-                            value={newMessage}
-                            onChange={onInputChange}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') handleSendMessage();
-                            }}
-                            placeholder="Nhập tin nhắn..."
-                            className="w-full pl-4 pr-10 py-2 bg-gray-100 rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-sm text-gray-800"
-                        />
-                        <button className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500 transition-colors">
-                            <Smile size={18} />
-                        </button>
-                    </div>
-                    <button
-                        onClick={handleSendMessage}
-                        disabled={!newMessage.trim() && !selectedFile}
-                        className="p-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg shadow-indigo-200 transform active:scale-95"
-                    >
-                        <Send size={18} />
-                    </button>
-                </div>
             </div>
         </div>
     );

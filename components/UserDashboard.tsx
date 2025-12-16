@@ -44,7 +44,7 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
   const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(false);
 
-  useEffect(() => {
+    useEffect(() => {
     const init = async () => {
       const { data } = await supabase.auth.getUser();
       const u = data.user;
@@ -76,6 +76,28 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
         // Fetch Notifications & Friends
         loadNotifications();
         loadFriends();
+
+        // Subscribe to Notifications
+        const channel = supabase
+            .channel(`notifications:${u.id}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'notifications',
+                    filter: `user_id=eq.${u.id}`
+                },
+                (payload) => {
+                    // Refresh notifications when new one arrives
+                    loadNotifications();
+                }
+            )
+            .subscribe();
+
+        return () => {
+            channel.unsubscribe();
+        };
       }
     };
     init();

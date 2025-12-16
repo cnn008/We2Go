@@ -24,30 +24,36 @@ interface ReviewTarget {
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<ViewState>(ViewState.HOME);
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
+  const [viewData, setViewData] = useState<any>(null);
 
   useEffect(() => {
-    const path = window.location.pathname;
-    if (path === '/dashboard') setCurrentView(ViewState.USER);
-    else if (path === '/planner') setCurrentView(ViewState.PLANNER);
-    else if (path === '/forum') setCurrentView(ViewState.FORUM);
-    else if (path === '/message') setCurrentView(ViewState.MESSAGE);
-    else setCurrentView(ViewState.HOME);
-    const onPop = () => {
-      const p = window.location.pathname;
-      if (p === '/dashboard') setCurrentView(ViewState.USER);
-      else if (p === '/planner') setCurrentView(ViewState.PLANNER);
-      else if (p === '/forum') setCurrentView(ViewState.FORUM);
-      else if (p === '/message') setCurrentView(ViewState.MESSAGE);
+    const handlePath = () => {
+      const path = window.location.pathname;
+      if (path === '/dashboard') setCurrentView(ViewState.USER);
+      else if (path === '/friends') {
+        setCurrentView(ViewState.USER);
+        setViewData({ tab: 'friends' });
+      }
+      else if (path === '/planner') setCurrentView(ViewState.PLANNER);
+      else if (path === '/forum') setCurrentView(ViewState.FORUM);
+      else if (path === '/message') setCurrentView(ViewState.MESSAGE);
       else setCurrentView(ViewState.HOME);
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+
+    handlePath();
+    window.addEventListener('popstate', handlePath);
+    return () => window.removeEventListener('popstate', handlePath);
   }, []);
 
-  const navigate = (view: ViewState) => {
+  const navigate = (view: ViewState, data?: any) => {
     setCurrentView(view);
+    setViewData(data || null);
+    
     let url = '/';
-    if (view === ViewState.USER) url = '/dashboard';
+    if (view === ViewState.USER) {
+        if (data?.tab === 'friends') url = '/friends';
+        else url = '/dashboard';
+    }
     else if (view === ViewState.PLANNER) url = '/planner';
     else if (view === ViewState.FORUM) url = '/forum';
     else if (view === ViewState.MESSAGE) url = '/message';
@@ -169,7 +175,12 @@ const App: React.FC = () => {
         )}
 
         {currentView === ViewState.USER && (
-          <UserDashboard onBack={() => navigate(ViewState.HOME)} onSearch={handleSearch} />
+          <UserDashboard 
+            onBack={() => navigate(ViewState.HOME)} 
+            onSearch={handleSearch} 
+            initialTab={viewData?.tab}
+            onNavigate={navigate}
+          />
         )}
 
         {currentView === ViewState.FORUM && (
@@ -177,7 +188,10 @@ const App: React.FC = () => {
         )}
 
         {currentView === ViewState.MESSAGE && (
-          <MessagePage onBack={() => navigate(ViewState.HOME)} />
+          <MessagePage 
+            onBack={() => navigate(ViewState.HOME)} 
+            initialChat={viewData}
+          />
         )}
       </main>
 

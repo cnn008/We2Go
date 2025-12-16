@@ -6,18 +6,29 @@ import ChatWindow from './ChatWindow';
 
 interface Props {
     onBack: () => void;
+    initialChat?: {
+        friendId: string;
+        friendName: string;
+        friendAvatar: string;
+    } | null;
 }
 
-const MessagePage: React.FC<Props> = ({ onBack }) => {
+const MessagePage: React.FC<Props> = ({ onBack, initialChat }) => {
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedChat, setSelectedChat] = useState<{
         friendId: string;
         friendName: string;
         friendAvatar: string;
-    } | null>(null);
+    } | null>(initialChat || null);
     const [searchQuery, setSearchQuery] = useState('');
     const [myUserId, setMyUserId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (initialChat) {
+            setSelectedChat(initialChat);
+        }
+    }, [initialChat]);
 
     useEffect(() => {
         const init = async () => {

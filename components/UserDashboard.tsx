@@ -8,13 +8,21 @@ import {
   Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy, Building2, Users, MessageSquare, ThumbsUp, UserPlus
 } from 'lucide-react';
 
+import { ViewState } from '../types';
+
 interface Props {
   onBack: () => void;
   onSearch: (query: string) => void;
+  initialTab?: string;
+  onNavigate?: (view: ViewState, data?: any) => void;
 }
 
-const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
-  const [activeTab, setActiveTab] = useState('dashboard');
+const UserDashboard: React.FC<Props> = ({ onBack, onSearch, initialTab, onNavigate }) => {
+  const [activeTab, setActiveTab] = useState(initialTab || 'dashboard');
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
   const [isSidebarOpen, setSidebarOpen] = useState(true);
   const [user, setUser] = useState<{name: string, email: string, avatar: string | null, id: string} | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -516,7 +524,10 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                     icon={Users} 
                                     color="text-blue-600 bg-blue-50" 
                                     trend="Kết nối" 
-                                    onClick={() => setActiveTab('friends')}
+                                    onClick={() => {
+                                        setActiveTab('friends');
+                                        if (onNavigate) onNavigate(ViewState.USER, { tab: 'friends' });
+                                    }}
                                 />
                                 <StatCard 
                                     label="Hạng thành viên" 
@@ -719,7 +730,18 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                             <h3 className="font-bold text-gray-900 text-lg">{friend.name}</h3>
                                             <p className="text-sm text-gray-500 mb-4">Level {friend.level}</p>
                                             <div className="flex gap-2 w-full">
-                                                <button className="flex-1 py-2 bg-indigo-50 text-indigo-600 rounded-xl font-medium hover:bg-indigo-100 transition-colors flex items-center justify-center gap-2">
+                                                <button 
+                                                    onClick={() => {
+                                                        if (onNavigate) {
+                                                            onNavigate(ViewState.MESSAGE, {
+                                                                friendId: friend.id,
+                                                                friendName: friend.name,
+                                                                friendAvatar: friend.avatar_url
+                                                            });
+                                                        }
+                                                    }}
+                                                    className="flex-1 py-2 bg-indigo-50 text-indigo-600 rounded-xl font-medium hover:bg-indigo-100 transition-colors flex items-center justify-center gap-2"
+                                                >
                                                     <MessageSquare size={18} /> Nhắn tin
                                                 </button>
                                                 <button className="p-2 border border-gray-200 rounded-xl text-gray-400 hover:text-red-500 hover:border-red-200 transition-colors">

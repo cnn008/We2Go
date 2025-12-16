@@ -516,21 +516,35 @@ export const socialService = {
         return data;
     },
 
+    async markMessagesAsRead(friendId: string): Promise<void> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        await supabase
+            .from('messages')
+            .update({ is_read: true })
+            .eq('sender_id', friendId)
+            .eq('receiver_id', user.id)
+            .eq('is_read', false);
+    },
+
     subscribeToMessages(friendId: string, callback: (msg: ChatMessage) => void, myUserId: string) {
+        // We use the same channel pattern as MessagePage to ensure consistency, 
+        // but we filter client-side for the specific friend.
+        // This is more reliable than creating many specific channels.
         return supabase
-            .channel(`chat:${friendId}:${myUserId}`)
+            .channel(`chat-window:${myUserId}:${friendId}:${Date.now()}`)
             .on(
                 'postgres_changes',
                 {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'messages',
-                    filter: `sender_id=eq.${friendId}`
+                    filter: `receiver_id=eq.${myUserId}`
                 },
                 (payload) => {
                     const newMsg = payload.new as ChatMessage;
-                    // Only process if this message is for the current user
-                    if (newMsg.receiver_id === myUserId) {
+                    if (newMsg.sender_id === friendId) {
                         callback(newMsg);
                     }
                 }

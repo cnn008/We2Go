@@ -42,8 +42,8 @@ const MessagePage: React.FC<Props> = ({ onBack, initialChat }) => {
 
             // Subscribe to new messages
             const subscription = socialService.subscribeToAllMessages(user.id, (msg: ChatMessage) => {
-                // Reload conversations when new message arrives
-                loadConversations();
+                // Reload conversations when new message arrives, but silently (no loading spinner)
+                loadConversations(true);
             });
 
             return () => {
@@ -53,15 +53,15 @@ const MessagePage: React.FC<Props> = ({ onBack, initialChat }) => {
         init();
     }, []);
 
-    const loadConversations = async () => {
+    const loadConversations = async (silent = false) => {
         try {
-            setLoading(true);
+            if (!silent) setLoading(true);
             const data = await socialService.getConversations();
             setConversations(data);
         } catch (error) {
             console.error('Failed to load conversations:', error);
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 

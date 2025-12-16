@@ -70,10 +70,13 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
             // Load initial messages
             const history = await socialService.getMessages(friendId);
             setMessages(history);
+            
+            // Mark messages as read immediately upon opening
+            await socialService.markMessagesAsRead(friendId);
 
             // Subscribe to new messages
             // We use a broader subscription to ensure we catch messages
-            const subscription = socialService.subscribeToMessages(friendId, (msg) => {
+            const subscription = socialService.subscribeToMessages(friendId, async (msg) => {
                 setMessages(prev => {
                     // Avoid duplicates
                     if (prev.some(m => m.id === msg.id)) return prev;
@@ -82,6 +85,9 @@ const ChatWindow: React.FC<ChatWindowProps> = ({ friendId, friendName, friendAva
                 // If message received, friend stopped typing
                 setIsFriendTyping(false);
                 if (friendTypingTimeoutRef.current) clearTimeout(friendTypingTimeoutRef.current);
+                
+                // Mark as read when received while window is open
+                await socialService.markMessagesAsRead(friendId);
             }, user?.id || "");
 
             // Subscribe to typing indicators via Presence/Broadcast

@@ -147,13 +147,26 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
         if (targetUserId === user.id) return;
 
         if (action === 'chat') {
-            const targetUser = posts.find(p => p.user_id === targetUserId)?.user;
+            let targetUser = posts.find(p => p.user_id === targetUserId)?.user;
+            
+            // If not found in posts, search in comments
+            if (!targetUser) {
+                Object.values(comments).forEach(postComments => {
+                    const comment = postComments.find(c => c.user_id === targetUserId);
+                    if (comment?.user) {
+                        targetUser = comment.user;
+                    }
+                });
+            }
+
             if (targetUser) {
                 setActiveChatFriend({
                     id: targetUserId,
                     name: targetUser.name,
                     avatar: targetUser.avatar_url
                 });
+            } else {
+                 alert("Không thể tìm thấy thông tin người dùng.");
             }
         } else {
             try {
@@ -409,11 +422,30 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                             ) : comments[post.id]?.length > 0 ? (
                                                 comments[post.id].map(comment => (
                                                     <div key={comment.id} className="flex gap-3">
-                                                        <img
-                                                            src={comment.user?.avatar_url || `https://ui-avatars.com/api/?name=${comment.user?.name}&background=random`}
-                                                            alt={comment.user?.name}
-                                                            className="w-8 h-8 rounded-full border border-gray-200 flex-shrink-0"
-                                                        />
+                                                        <div className="group relative cursor-pointer">
+                                                            <img
+                                                                src={comment.user?.avatar_url || `https://ui-avatars.com/api/?name=${comment.user?.name}&background=random`}
+                                                                alt={comment.user?.name}
+                                                                className="w-8 h-8 rounded-full border border-gray-200 flex-shrink-0"
+                                                            />
+                                                            {/* Commenter Quick Actions Tooltip */}
+                                                            <div className="absolute top-8 left-0 bg-white shadow-xl rounded-xl p-2 w-48 z-10 hidden group-hover:block border border-gray-100 animate-fade-in">
+                                                                <div className="flex flex-col gap-1">
+                                                                    <button
+                                                                        onClick={(e) => { e.stopPropagation(); handleFriendAction(comment.user_id, 'add'); }}
+                                                                        className="flex items-center gap-3 text-sm text-gray-700 hover:text-brand-600 hover:bg-brand-50 p-2 rounded-lg transition-colors text-left font-medium"
+                                                                    >
+                                                                        <UserPlus size={16} /> Kết bạn
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={(e) => { e.stopPropagation(); handleFriendAction(comment.user_id, 'chat'); }}
+                                                                        className="flex items-center gap-3 text-sm text-gray-700 hover:text-brand-600 hover:bg-brand-50 p-2 rounded-lg transition-colors text-left font-medium"
+                                                                    >
+                                                                        <MessageCircle size={16} /> Nhắn tin
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                         <div className="flex-1">
                                                             <div className="bg-white p-3 rounded-2xl rounded-tl-none border border-gray-100 shadow-sm inline-block">
                                                                 <h5 className="font-bold text-xs text-gray-900 mb-0.5">{comment.user?.name}</h5>

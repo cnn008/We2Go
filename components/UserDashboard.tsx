@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
-import { userService, UserProfile, SearchHistoryItem } from '../services/userService';
+import { userService, UserProfile, SearchHistoryItem, SavedPlace } from '../services/userService';
 import { 
   Map, LayoutDashboard, History, Heart, Calendar, Settings, 
   PanelLeft, PanelLeftClose, Search, Bell, Sparkles, MapPin, 
-  Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy
+  Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy, Building2
 } from 'lucide-react';
 
 interface Props {
@@ -31,7 +31,7 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
     phone: ''
   });
 
-  const [savedPlaces, setSavedPlaces] = useState<any[]>([]);
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(false);
 
   useEffect(() => {
@@ -188,6 +188,31 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                     </span>
                 </div>
                 <h4 className="text-gray-900 font-medium truncate group-hover:text-indigo-600 transition-colors">{item.query}</h4>
+            </div>
+            <button className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors">
+                <MoreHorizontal size={18} />
+            </button>
+        </div>
+    );
+  };
+
+  const SavedPlaceRow = ({ item }: { item: SavedPlace }) => {
+    return (
+        <div className="flex items-center gap-4 p-4 rounded-xl hover:bg-gray-50 transition-all border border-transparent hover:border-gray-100 group cursor-pointer">
+            <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-blue-50 text-blue-600 border-blue-100">
+                 <Building2 size={20} />
+            </div>
+            <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded border bg-blue-50 text-blue-600 border-blue-100">
+                        {item.category || 'Địa điểm'}
+                    </span>
+                    <span className="text-xs text-gray-400 flex items-center gap-1">
+                        <Clock size={10} /> {new Date(item.created_at).toLocaleDateString('vi-VN')}
+                    </span>
+                </div>
+                <h4 className="text-gray-900 font-medium truncate group-hover:text-indigo-600 transition-colors">{item.name}</h4>
+                {item.address && <p className="text-xs text-gray-500 truncate">{item.address}</p>}
             </div>
             <button className="p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors">
                 <MoreHorizontal size={18} />
@@ -385,6 +410,29 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                             </div>
                                         ) : (
                                             <div className="p-8 text-center text-gray-500">Chưa có lịch sử tra cứu nào.</div>
+                                        )}
+                                    </div>
+
+                                    {/* Saved Places Section */}
+                                    <div className="flex items-center justify-between">
+                                        <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                                            <Bookmark size={20} className="text-blue-600" />
+                                            Địa điểm đã lưu
+                                        </h2>
+                                        <button onClick={() => setActiveTab('saved')} className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">Xem tất cả</button>
+                                    </div>
+                                    
+                                    <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm min-h-[200px]">
+                                        {loadingSaved ? (
+                                            <div className="p-8 text-center text-gray-500">Đang tải địa điểm...</div>
+                                        ) : savedPlaces.length > 0 ? (
+                                            <div className="divide-y divide-gray-100">
+                                                {savedPlaces.slice(0, 5).map((item) => (
+                                                    <SavedPlaceRow key={item.id} item={item} />
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <div className="p-8 text-center text-gray-500">Chưa có địa điểm đã lưu.</div>
                                         )}
                                     </div>
                                 </div>

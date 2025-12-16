@@ -17,6 +17,27 @@ BEGIN
     END IF;
 END $$;
 
+-- Enable RLS for profiles (SAFEGUARD)
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+-- Allow everyone to view profiles (Fixes 'Unknown User' issue)
+DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON public.profiles;
+CREATE POLICY "Public profiles are viewable by everyone" 
+ON public.profiles FOR SELECT 
+USING (true);
+
+-- Allow users to update their own profile
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
+CREATE POLICY "Users can update own profile" 
+ON public.profiles FOR UPDATE 
+USING (auth.uid() = id);
+
+-- Allow users to insert their own profile
+DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
+CREATE POLICY "Users can insert own profile" 
+ON public.profiles FOR INSERT 
+WITH CHECK (auth.uid() = id);
+
 -- 2. FORUM POSTS TABLE
 CREATE TABLE IF NOT EXISTS public.forum_posts (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,

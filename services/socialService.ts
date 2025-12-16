@@ -261,6 +261,89 @@ export const socialService = {
         if (error) throw error;
     },
 
+    async getFriends(): Promise<FriendProfile[]> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return [];
+
+        // Get all accepted friendships
+        const { data: friendships, error } = await supabase
+            .from('friendships')
+            .select('*')
+            .eq('status', 'accepted')
+            .or(`requester_id.eq.${user.id},receiver_id.eq.${user.id}`);
+
+        if (error) throw error;
+        if (!friendships || friendships.length === 0) return [];
+
+        // Extract friend IDs
+        const friendIds = friendships.map(f => f.requester_id === user.id ? f.receiver_id : f.requester_id);
+
+        // Get profiles
+        const { data: profiles, error: profileError } = await supabase
+            .from('profiles')
+            .select('*')
+            .in('id', friendIds);
+
+        if (profileError) throw profileError;
+
+        return profiles.map((p: any) => ({
+            id: p.id,
+            name: p.full_name,
+            avatar_url: p.avatar_url,
+            level: p.level || 1,
+            status: 'accepted'
+        }));
+    },
+
+    // --- NOTIFICATIONS ---
+
+    async getNotifications(): Promise<any[]> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return [];
+
+        const { data, error } = await supabase
+            .from('notifications')
+            .select(`
+                *,
+                actor:actor_id (
+                    full_name,
+                    avatar_url
+                )
+            `)
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(20);
+
+        if (error) {
+            console.error('Error fetching notifications:', error);
+            return [];
+        }
+
+        return data.map((n: any) => ({
+            ...n,
+            actor_name: n.actor?.full_name || 'Người dùng',
+            actor_avatar: n.actor?.avatar_url
+        }));
+    },
+
+    async markNotificationAsRead(id: string): Promise<void> {
+        await supabase
+            .from('notifications')
+            .update({ is_read: true })
+            .eq('id', id);
+    },
+
+    async markAllNotificationsAsRead(): Promise<void> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        await supabase
+            .from('notifications')
+            .update({ is_read: true })
+            .eq('user_id', user.id)
+            .eq('is_read', false);
+    },
+
     // --- CHAT ---
 
     async getConversations(): Promise<Conversation[]> {

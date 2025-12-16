@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { userService, UserProfile, SearchHistoryItem, SavedPlace } from '../services/userService';
+import { socialService, FriendProfile } from '../services/socialService';
 import { 
   Map, LayoutDashboard, History, Heart, Calendar, Settings, 
   PanelLeft, PanelLeftClose, Search, Bell, Sparkles, MapPin, 
-  Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy, Building2
+  Utensils, Bookmark, Plane, Star, Ticket, Clock, MoreHorizontal, LogOut, User, Mail, Phone, Home, ArrowLeft, CreditCard, X, CheckCircle, Copy, Building2, Users, MessageSquare, ThumbsUp, UserPlus
 } from 'lucide-react';
 
 interface Props {
@@ -15,13 +16,22 @@ interface Props {
 const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isSidebarOpen, setSidebarOpen] = useState(true);
-  const [user, setUser] = useState<{name: string, email: string, avatar: string | null} | null>(null);
+  const [user, setUser] = useState<{name: string, email: string, avatar: string | null, id: string} | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [history, setHistory] = useState<SearchHistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   
   // Subscription Modal State
   const [isSubscribeOpen, setSubscribeOpen] = useState(false);
+
+  // Notifications State
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Friends State
+  const [friends, setFriends] = useState<FriendProfile[]>([]);
+  const [loadingFriends, setLoadingFriends] = useState(false);
 
   // Form state for settings
   const [profileForm, setProfileForm] = useState({
@@ -43,7 +53,8 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
         setUser({
             name: meta.name || meta.full_name || 'Người dùng We2Go',
             email: u.email || '',
-            avatar: meta.picture || null
+            avatar: meta.picture || null,
+            id: u.id
         });
         setProfileForm({
             name: meta.name || meta.full_name || '',
@@ -61,6 +72,10 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
         
         // Fetch Saved Places
         loadSavedPlaces();
+
+        // Fetch Notifications & Friends
+        loadNotifications();
+        loadFriends();
       }
     };
     init();
@@ -78,6 +93,47 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
       const data = await userService.getSavedPlaces();
       setSavedPlaces(data);
       setLoadingSaved(false);
+  };
+
+  const loadNotifications = async () => {
+      const data = await socialService.getNotifications();
+      setNotifications(data);
+      setUnreadCount(data.filter((n: any) => !n.is_read).length);
+  };
+
+  const loadFriends = async () => {
+      setLoadingFriends(true);
+      try {
+        const data = await socialService.getFriends();
+        setFriends(data);
+      } catch (error) {
+        console.error("Error loading friends:", error);
+      }
+      setLoadingFriends(false);
+  };
+
+  const handleAcceptFriend = async (notif: any) => {
+      try {
+          // notif.entity_id is the friendship_id
+          await socialService.acceptFriendRequest(notif.entity_id);
+          // Mark notification as read
+          await socialService.markNotificationAsRead(notif.id);
+          // Reload notifications and friends
+          loadNotifications();
+          loadFriends();
+          alert("Đã chấp nhận kết bạn!");
+      } catch (e) {
+          console.error(e);
+          alert("Có lỗi xảy ra");
+      }
+  };
+
+  const handleNotificationClick = async (notif: any) => {
+      if (!notif.is_read) {
+          await socialService.markNotificationAsRead(notif.id);
+          loadNotifications();
+      }
+      // Navigate or handle based on type if needed
   };
 
   const handleLogout = async () => {
@@ -135,8 +191,11 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
     </div>
   );
 
-  const StatCard = ({ label, value, icon: Icon, color, trend }: any) => (
-    <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300">
+  const StatCard = ({ label, value, icon: Icon, color, trend, onClick }: any) => (
+    <div 
+        onClick={onClick}
+        className={`bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 ${onClick ? 'cursor-pointer' : ''}`}
+    >
         <div className="flex justify-between items-start">
             <div className={`p-3 rounded-xl ${color}`}>
                 <Icon size={24} />
@@ -234,6 +293,7 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
 
             <div className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
                 <SidebarItem icon={LayoutDashboard} label="Tổng quan" active={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
+                <SidebarItem icon={Users} label="Bạn bè" active={activeTab === 'friends'} onClick={() => setActiveTab('friends')} />
                 <SidebarItem icon={History} label="Lịch sử tra cứu" active={activeTab === 'history'} onClick={() => setActiveTab('history')} />
                 <SidebarItem 
                     icon={Bookmark} 
@@ -326,10 +386,73 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button className="p-2 rounded-full hover:bg-gray-100 text-gray-500 relative">
-                        <Bell size={20} />
-                        <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-                    </button>
+                    <div className="relative">
+                        <button 
+                            className="p-2 rounded-full hover:bg-gray-100 text-gray-500 relative"
+                            onClick={() => setShowNotifications(!showNotifications)}
+                        >
+                            <Bell size={20} />
+                            {unreadCount > 0 && (
+                                <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+                            )}
+                        </button>
+                        
+                        {/* Notification Dropdown */}
+                        {showNotifications && (
+                            <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden z-50">
+                                <div className="p-3 border-b border-gray-100 flex justify-between items-center">
+                                    <h3 className="font-bold text-gray-900">Thông báo</h3>
+                                    <button onClick={() => {
+                                        socialService.markAllNotificationsAsRead();
+                                        loadNotifications();
+                                    }} className="text-xs text-indigo-600 hover:text-indigo-700">Đã xem tất cả</button>
+                                </div>
+                                <div className="max-h-96 overflow-y-auto">
+                                    {notifications.length > 0 ? (
+                                        notifications.map(notif => (
+                                            <div 
+                                                key={notif.id} 
+                                                onClick={() => handleNotificationClick(notif)}
+                                                className={`p-3 hover:bg-gray-50 transition-colors border-b border-gray-50 cursor-pointer ${!notif.is_read ? 'bg-indigo-50/30' : ''}`}
+                                            >
+                                                <div className="flex gap-3">
+                                                    <img src={notif.actor_avatar || `https://ui-avatars.com/api/?name=${notif.actor_name}`} className="w-10 h-10 rounded-full object-cover" alt="" />
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="text-sm text-gray-900">
+                                                            <span className="font-bold">{notif.actor_name}</span>
+                                                            {notif.type === 'comment' && ' đã bình luận bài viết của bạn.'}
+                                                            {notif.type === 'like' && ' đã thích bài viết của bạn.'}
+                                                            {notif.type === 'friend_request' && ' đã gửi lời mời kết bạn.'}
+                                                            {notif.type === 'friend_accept' && ' đã chấp nhận lời mời kết bạn.'}
+                                                            {notif.type === 'message' && ' đã gửi tin nhắn cho bạn.'}
+                                                        </p>
+                                                        <span className="text-xs text-gray-500">{new Date(notif.created_at).toLocaleDateString('vi-VN')}</span>
+                                                        
+                                                        {notif.type === 'friend_request' && (
+                                                            <div className="mt-2 flex gap-2">
+                                                                <button 
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleAcceptFriend(notif);
+                                                                    }}
+                                                                    className="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700"
+                                                                >
+                                                                    Chấp nhận
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    {!notif.is_read && <div className="w-2 h-2 rounded-full bg-indigo-600 mt-2"></div>}
+                                                </div>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className="p-8 text-center text-gray-500 text-sm">Không có thông báo mới</div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
                     <button onClick={onBack} className="md:hidden p-2 rounded-full hover:bg-gray-100 text-gray-500">
                         <LogOut size={20} />
                     </button>
@@ -357,7 +480,7 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                             </div>
 
                             {/* Stats Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 <StatCard 
                                     label="Credit khả dụng" 
                                     value={(profile?.daily_credits || 0) + (profile?.extra_credits || 0)} 
@@ -366,18 +489,12 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                     trend={`${profile?.daily_credits}/5 Free`} 
                                 />
                                 <StatCard 
-                                    label="Địa điểm đã lưu" 
-                                    value={savedPlaces.length} 
-                                    icon={Bookmark} 
+                                    label="Bạn bè" 
+                                    value={friends.length} 
+                                    icon={Users} 
                                     color="text-blue-600 bg-blue-50" 
-                                    trend="Đã lưu" 
-                                />
-                                <StatCard 
-                                    label="Lịch sử tra cứu" 
-                                    value={history.length} 
-                                    icon={History} 
-                                    color="text-purple-600 bg-purple-50" 
-                                    trend="Gần đây" 
+                                    trend="Kết nối" 
+                                    onClick={() => setActiveTab('friends')}
                                 />
                                 <StatCard 
                                     label="Hạng thành viên" 
@@ -557,6 +674,49 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch }) => {
                                     <div className="p-8 text-center text-gray-500">Chưa có lịch sử tra cứu nào.</div>
                                 )}
                             </div>
+                        </div>
+                    )}
+
+                    {activeTab === 'friends' && (
+                        <div className="space-y-6">
+                            <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                                <Users size={24} className="text-indigo-600" /> Bạn bè của tôi
+                            </h2>
+                            
+                            {loadingFriends ? (
+                                <div className="text-center py-12 text-gray-500">Đang tải danh sách bạn bè...</div>
+                            ) : friends.length > 0 ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {friends.map(friend => (
+                                        <div key={friend.id} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center text-center hover:shadow-md transition-all">
+                                            <img 
+                                                src={friend.avatar_url || `https://ui-avatars.com/api/?name=${friend.name}`} 
+                                                alt={friend.name}
+                                                className="w-20 h-20 rounded-full object-cover mb-4 ring-4 ring-indigo-50"
+                                            />
+                                            <h3 className="font-bold text-gray-900 text-lg">{friend.name}</h3>
+                                            <p className="text-sm text-gray-500 mb-4">Level {friend.level}</p>
+                                            <div className="flex gap-2 w-full">
+                                                <button className="flex-1 py-2 bg-indigo-50 text-indigo-600 rounded-xl font-medium hover:bg-indigo-100 transition-colors flex items-center justify-center gap-2">
+                                                    <MessageSquare size={18} /> Nhắn tin
+                                                </button>
+                                                <button className="p-2 border border-gray-200 rounded-xl text-gray-400 hover:text-red-500 hover:border-red-200 transition-colors">
+                                                    <UserPlus size={18} className="rotate-45" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-gray-200">
+                                    <Users className="w-16 h-16 text-gray-200 mx-auto mb-4" />
+                                    <h3 className="text-lg font-medium text-gray-900">Chưa có bạn bè</h3>
+                                    <p className="text-gray-500 mb-6">Kết bạn để cùng nhau chia sẻ những chuyến đi thú vị!</p>
+                                    <button onClick={onBack} className="px-6 py-2 bg-indigo-600 text-white rounded-xl font-medium hover:bg-indigo-700 transition-colors">
+                                        Tìm bạn bè ngay
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )}
 

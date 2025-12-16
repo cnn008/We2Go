@@ -355,7 +355,10 @@ export const socialService = {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error("Must be logged in");
 
-        // Get all messages where user is sender or receiver
+        // 1. Get all friends
+        const friends = await this.getFriends();
+
+        // 2. Get all messages where user is sender or receiver
         const { data: messages, error } = await supabase
             .from('messages')
             .select('*')
@@ -363,39 +366,51 @@ export const socialService = {
             .order('created_at', { ascending: false });
 
         if (error) throw error;
-        if (!messages || messages.length === 0) return [];
 
-        // Group by partner
+        // 3. Group messages by partner
         const conversationMap = new Map<string, {
             partner_id: string;
             messages: any[];
         }>();
 
-        messages.forEach(msg => {
-            const partnerId = msg.sender_id === user.id ? msg.receiver_id : msg.sender_id;
-            if (!conversationMap.has(partnerId)) {
-                conversationMap.set(partnerId, {
-                    partner_id: partnerId,
-                    messages: []
-                });
-            }
-            conversationMap.get(partnerId)!.messages.push(msg);
-        });
+        if (messages) {
+            messages.forEach(msg => {
+                const partnerId = msg.sender_id === user.id ? msg.receiver_id : msg.sender_id;
+                if (!conversationMap.has(partnerId)) {
+                    conversationMap.set(partnerId, {
+                        partner_id: partnerId,
+                        messages: []
+                    });
+                }
+                conversationMap.get(partnerId)!.messages.push(msg);
+            });
+        }
 
-        // Get partner profiles
-        const partnerIds = Array.from(conversationMap.keys());
-        const { data: profiles } = await supabase
-            .from('profiles')
-            .select('id, full_name, avatar_url')
-            .in('id', partnerIds);
-
-        const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
-
-        // Build conversation list
+        // 4. Build conversation list
         const conversations: Conversation[] = [];
+        
+        // Get profiles for non-friend partners (if any)
+        const messagePartnerIds = Array.from(conversationMap.keys());
+        const friendMap = new Map(friends.map(f => [f.id, f]));
+        const nonFriendPartnerIds = messagePartnerIds.filter(id => !friendMap.has(id));
+        
+        let nonFriendProfiles: any[] = [];
+        if (nonFriendPartnerIds.length > 0) {
+             const { data: profiles } = await supabase
+                .from('profiles')
+                .select('id, full_name, avatar_url')
+                .in('id', nonFriendPartnerIds);
+             nonFriendProfiles = profiles || [];
+        }
+        
+        const allProfileMap = new Map();
+        friends.forEach(f => allProfileMap.set(f.id, { full_name: f.name, avatar_url: f.avatar_url }));
+        nonFriendProfiles.forEach(p => allProfileMap.set(p.id, p));
+
+        // Add conversations for existing messages
         conversationMap.forEach((conv, partnerId) => {
-            const profile = profileMap.get(partnerId);
-            const lastMsg = conv.messages[0]; // Already sorted desc
+            const profile = allProfileMap.get(partnerId);
+            const lastMsg = conv.messages[0]; 
             const unreadCount = conv.messages.filter(
                 m => m.sender_id === partnerId && !m.is_read
             ).length;
@@ -410,10 +425,29 @@ export const socialService = {
             });
         });
 
-        // Sort by last message time
-        conversations.sort((a, b) =>
-            new Date(b.last_message_time).getTime() - new Date(a.last_message_time).getTime()
-        );
+        // 5. Add friends who don't have a conversation yet
+        friends.forEach(friend => {
+            if (!conversationMap.has(friend.id)) {
+                conversations.push({
+                    partner_id: friend.id,
+                    partner_name: friend.name,
+                    partner_avatar: friend.avatar_url,
+                    last_message: 'Bắt đầu trò chuyện',
+                    last_message_time: '', // Empty string indicates no messages
+                    unread_count: 0
+                });
+            }
+        });
+
+        // 6. Sort
+        conversations.sort((a, b) => {
+             if (a.last_message_time && b.last_message_time) {
+                 return new Date(b.last_message_time).getTime() - new Date(a.last_message_time).getTime();
+             }
+             if (a.last_message_time) return -1;
+             if (b.last_message_time) return 1;
+             return a.partner_name.localeCompare(b.partner_name);
+        });
 
         return conversations;
     },

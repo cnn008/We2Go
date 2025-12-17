@@ -63,8 +63,8 @@ export interface Conversation {
 export const socialService = {
     // --- FORUM ---
 
-    async getPosts(): Promise<ForumPost[]> {
-        const { data: posts, error } = await supabase
+    async getPosts(topic?: string): Promise<ForumPost[]> {
+        let query = supabase
             .from('forum_posts')
             .select(`
                 *,
@@ -75,6 +75,12 @@ export const socialService = {
                 )
             `)
             .order('created_at', { ascending: false });
+
+        if (topic) {
+            query = query.contains('tags', [topic]);
+        }
+
+        const { data: posts, error } = await query;
 
         if (error) throw error;
 

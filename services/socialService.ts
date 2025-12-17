@@ -281,6 +281,18 @@ export const socialService = {
         if (error) throw error;
     },
 
+    async removeFriend(targetUserId: string): Promise<void> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("Must be logged in");
+
+        const { error } = await supabase
+            .from('friendships')
+            .delete()
+            .or(`and(requester_id.eq.${user.id},receiver_id.eq.${targetUserId}),and(requester_id.eq.${targetUserId},receiver_id.eq.${user.id})`);
+
+        if (error) throw error;
+    },
+
     async getFriends(): Promise<FriendProfile[]> {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return [];
@@ -567,7 +579,7 @@ export const socialService = {
             .subscribe();
     },
 
-    // Subscribe to all incoming messages for the current user (for notification/message list)
+    // Subscribe to all incoming/outgoing messages for the current user (for notification/message list)
     subscribeToAllMessages(myUserId: string, callback: (msg: ChatMessage) => void) {
         return supabase
             .channel(`all-messages:${myUserId}`)
@@ -577,10 +589,14 @@ export const socialService = {
                     event: '*', // Listen to INSERT and UPDATE
                     schema: 'public',
                     table: 'messages',
-                    filter: `receiver_id=eq.${myUserId}`
+                    // Remove filter to catch both sent and received messages (RLS handles security)
                 },
                 (payload) => {
-                    callback(payload.new as ChatMessage);
+                    const msg = payload.new as ChatMessage;
+                    // Double check if message belongs to user (sender or receiver)
+                    if (msg.sender_id === myUserId || msg.receiver_id === myUserId) {
+                        callback(msg);
+                    }
                 }
             )
             .subscribe();

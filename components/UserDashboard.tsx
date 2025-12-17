@@ -149,10 +149,25 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch, initialTab, onNaviga
           await socialService.acceptFriendRequest(notif.entity_id);
           // Mark notification as read
           await socialService.markNotificationAsRead(notif.id);
+          setRequestStatus(prev => ({ ...prev, [notif.id]: 'accepted' }));
           // Reload notifications and friends
           loadNotifications();
           loadFriends();
-          alert("Đã chấp nhận kết bạn!");
+          // alert("Đã chấp nhận kết bạn!"); // Removing alert for smoother UX
+      } catch (e) {
+          console.error(e);
+          alert("Có lỗi xảy ra");
+      }
+  };
+
+  const handleRejectFriend = async (notif: any) => {
+      try {
+          await socialService.rejectFriendRequest(notif.entity_id);
+          await socialService.markNotificationAsRead(notif.id);
+          setRequestStatus(prev => ({ ...prev, [notif.id]: 'rejected' }));
+          loadNotifications();
+          loadFriends();
+          // alert("Đã từ chối kết bạn.");
       } catch (e) {
           console.error(e);
           alert("Có lỗi xảy ra");

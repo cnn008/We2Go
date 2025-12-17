@@ -6,7 +6,7 @@ import {
     MessageSquare, Heart, Share2, MoreHorizontal, Image as ImageIcon, 
     Send, UserPlus, X, Check, PlusCircle, Bold, Italic, Link as LinkIcon, 
     List, Type, Hotel, Utensils, Plane, BookOpen, Users, Compass, 
-    MessageCircle as MessageCircleIcon, Search, Filter, TrendingUp
+    MessageCircle as MessageCircleIcon, Search, Filter, TrendingUp, Trash2
 } from 'lucide-react';
 import ChatWindow from './ChatWindow';
 
@@ -89,6 +89,18 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
         } catch (e) {
             console.error(e);
             alert("Lỗi khi đăng bài");
+        }
+    };
+
+    const handleDeletePost = async (postId: string) => {
+        if (!confirm("Bạn có chắc chắn muốn xóa bài viết này không?")) return;
+        try {
+            await socialService.deletePost(postId);
+            setPosts(prev => prev.filter(p => p.id !== postId));
+            alert("Đã xóa bài viết thành công!");
+        } catch (e) {
+            console.error(e);
+            alert("Lỗi khi xóa bài viết");
         }
     };
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
     MessageCircle, ArrowLeft, Search, Clock, Send, Image as ImageIcon, 
-    Paperclip, X, MoreHorizontal, Smile, Lock, Phone, Video, 
+    Paperclip, X, MoreHorizontal, Smile, Lock, 
     Info, Bell, UserMinus, Trash2, FileText, Image, ChevronRight, UserPlus
 } from 'lucide-react';
 import EmojiPicker from 'emoji-picker-react';

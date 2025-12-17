@@ -217,17 +217,30 @@ const MessagePage: React.FC<Props> = ({ onBack, initialChat }) => {
             });
     };
 
-    const handleUnfriend = async () => {
+    const handleFriendAction = async () => {
         if (!selectedChat) return;
-        if (window.confirm(`Bạn có chắc chắn muốn hủy kết bạn với ${selectedChat.friendName}?`)) {
+        
+        if (isFriend) {
+            // Unfriend Logic
+            if (window.confirm(`Bạn có chắc chắn muốn hủy kết bạn với ${selectedChat.friendName}?`)) {
+                try {
+                    await socialService.removeFriend(selectedChat.friendId);
+                    setIsFriend(false);
+                    alert("Đã hủy kết bạn thành công.");
+                    loadConversations(true);
+                } catch (error) {
+                    console.error(error);
+                    alert("Có lỗi xảy ra khi hủy kết bạn.");
+                }
+            }
+        } else {
+            // Add Friend Logic
             try {
-                await socialService.removeFriend(selectedChat.friendId);
-                alert("Đã hủy kết bạn thành công.");
-                setSelectedChat(null);
-                loadConversations();
+                await socialService.sendFriendRequest(selectedChat.friendId);
+                alert("Đã gửi lời mời kết bạn!");
             } catch (error) {
                 console.error(error);
-                alert("Có lỗi xảy ra khi hủy kết bạn.");
+                alert("Không thể gửi lời mời hoặc đã gửi trước đó.");
             }
         }
     };

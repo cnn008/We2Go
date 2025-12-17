@@ -196,7 +196,7 @@ const App: React.FC = () => {
       </main>
 
       {/* Chatbot removed as requested */}
-      {currentView !== ViewState.REVIEW && <Footer />}
+      {currentView !== ViewState.REVIEW && currentView !== ViewState.MESSAGE && <Footer />}
     </div>
   );
 };

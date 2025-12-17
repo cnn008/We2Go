@@ -151,6 +151,19 @@ export const socialService = {
         return data;
     },
 
+    async deletePost(postId: string): Promise<void> {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) throw new Error("Must be logged in");
+
+        const { error } = await supabase
+            .from('forum_posts')
+            .delete()
+            .eq('id', postId)
+            .eq('user_id', user.id);
+
+        if (error) throw error;
+    },
+
     async toggleLike(postId: string, isLiked: boolean): Promise<void> {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error("Must be logged in");

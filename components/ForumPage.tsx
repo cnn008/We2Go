@@ -366,7 +366,18 @@ const ForumPage: React.FC<ForumPageProps> = ({ onBack }) => {
                                                     </div>
                                                 </div>
                                             </div>
-                                            <button className="text-gray-400 hover:text-gray-600 p-1 hover:bg-gray-100 rounded-full transition-colors"><MoreHorizontal size={20} /></button>
+                                            <div className="flex items-center gap-2">
+                                                {user && post.user_id === user.id && (
+                                                    <button 
+                                                        onClick={() => handleDeletePost(post.id)}
+                                                        className="text-gray-400 hover:text-red-500 p-1 hover:bg-red-50 rounded-full transition-colors"
+                                                        title="Xóa bài viết"
+                                                    >
+                                                        <Trash2 size={20} />
+                                                    </button>
+                                                )}
+                                                <button className="text-gray-400 hover:text-gray-600 p-1 hover:bg-gray-100 rounded-full transition-colors"><MoreHorizontal size={20} /></button>
+                                            </div>
                                         </div>
 
                                         {/* Content */}

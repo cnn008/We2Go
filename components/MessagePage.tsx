@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
     MessageCircle, ArrowLeft, Search, Clock, Send, Image as ImageIcon, 
     Paperclip, X, MoreHorizontal, Smile, Lock, Phone, Video, 
-    Info, Bell, UserMinus, Trash2, FileText, Image, ChevronRight
+    Info, Bell, UserMinus, Trash2, FileText, Image, ChevronRight, UserPlus
 } from 'lucide-react';
 import EmojiPicker from 'emoji-picker-react';
 import { supabase } from '../lib/supabaseClient';
@@ -362,8 +362,6 @@ const MessagePage: React.FC<Props> = ({ onBack, initialChat }) => {
                                 </div>
                             </div>
                             <div className="flex items-center gap-4 text-gray-500">
-                                <button className="hover:bg-gray-100 p-2 rounded-full transition-colors"><Phone size={20} /></button>
-                                <button className="hover:bg-gray-100 p-2 rounded-full transition-colors"><Video size={20} /></button>
                                 <button 
                                     className={`hover:bg-gray-100 p-2 rounded-full transition-colors ${showRightSidebar ? 'bg-indigo-50 text-indigo-600' : ''}`}
                                     onClick={() => setShowRightSidebar(!showRightSidebar)}
@@ -544,20 +542,26 @@ const MessagePage: React.FC<Props> = ({ onBack, initialChat }) => {
                                 <Search size={18} className="text-gray-400" />
                                 <span className="text-sm font-medium">Tìm trong cuộc trò chuyện</span>
                             </button>
-                            <button className="w-full flex items-center gap-3 p-3 text-gray-700 hover:bg-gray-50 rounded-xl transition-colors text-left">
-                                <Image size={18} className="text-gray-400" />
-                                <span className="text-sm font-medium">Ảnh & File đã gửi</span>
-                            </button>
+                            {messages.some(m => m.image_url || m.file_url) && (
+                                <button className="w-full flex items-center gap-3 p-3 text-gray-700 hover:bg-gray-50 rounded-xl transition-colors text-left">
+                                    <Image size={18} className="text-gray-400" />
+                                    <span className="text-sm font-medium">Ảnh & File đã gửi</span>
+                                </button>
+                            )}
                         </div>
 
                         <div className="pt-4 border-t border-gray-100 space-y-1">
                             <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Quyền riêng tư & Hỗ trợ</h4>
                              <button 
-                                onClick={handleUnfriend}
-                                className="w-full flex items-center gap-3 p-3 text-red-600 hover:bg-red-50 rounded-xl transition-colors text-left"
+                                onClick={handleFriendAction}
+                                className={`w-full flex items-center gap-3 p-3 rounded-xl transition-colors text-left ${
+                                    isFriend 
+                                    ? 'text-red-600 hover:bg-red-50' 
+                                    : 'text-indigo-600 hover:bg-indigo-50'
+                                }`}
                             >
-                                <UserMinus size={18} />
-                                <span className="text-sm font-medium">Hủy kết bạn</span>
+                                {isFriend ? <UserMinus size={18} /> : <UserPlus size={18} />}
+                                <span className="text-sm font-medium">{isFriend ? 'Hủy kết bạn' : 'Kết bạn'}</span>
                             </button>
                             <button className="w-full flex items-center gap-3 p-3 text-red-600 hover:bg-red-50 rounded-xl transition-colors text-left">
                                 <Trash2 size={18} />

@@ -36,6 +36,7 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch, initialTab, onNaviga
   const [notifications, setNotifications] = useState<any[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [requestStatus, setRequestStatus] = useState<Record<string, 'accepted' | 'rejected'>>({});
 
   // Friends State
   const [friends, setFriends] = useState<FriendProfile[]>([]);
@@ -475,15 +476,32 @@ const UserDashboard: React.FC<Props> = ({ onBack, onSearch, initialTab, onNaviga
                                                         
                                                         {notif.type === 'friend_request' && (
                                                             <div className="mt-2 flex gap-2">
-                                                                <button 
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        handleAcceptFriend(notif);
-                                                                    }}
-                                                                    className="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700"
-                                                                >
-                                                                    Chấp nhận
-                                                                </button>
+                                                                {requestStatus[notif.id] ? (
+                                                                    <span className={`text-xs font-bold ${requestStatus[notif.id] === 'accepted' ? 'text-green-600' : 'text-red-600'}`}>
+                                                                        {requestStatus[notif.id] === 'accepted' ? 'Đã đồng ý' : 'Đã từ chối'}
+                                                                    </span>
+                                                                ) : (
+                                                                    <>
+                                                                        <button 
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                handleAcceptFriend(notif);
+                                                                            }}
+                                                                            className="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-700"
+                                                                        >
+                                                                            Chấp nhận
+                                                                        </button>
+                                                                        <button 
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                handleRejectFriend(notif);
+                                                                            }}
+                                                                            className="px-3 py-1 bg-gray-200 text-gray-700 text-xs rounded-lg hover:bg-gray-300"
+                                                                        >
+                                                                            Từ chối
+                                                                        </button>
+                                                                    </>
+                                                                )}
                                                             </div>
                                                         )}
                                                     </div>

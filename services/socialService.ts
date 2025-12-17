@@ -266,6 +266,15 @@ export const socialService = {
         if (error) throw error;
     },
 
+    async rejectFriendRequest(friendshipId: string): Promise<void> {
+        const { error } = await supabase
+            .from('friendships')
+            .update({ status: 'rejected' })
+            .eq('id', friendshipId);
+
+        if (error) throw error;
+    },
+
     async getFriends(): Promise<FriendProfile[]> {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return [];
@@ -559,7 +568,7 @@ export const socialService = {
             .on(
                 'postgres_changes',
                 {
-                    event: 'INSERT',
+                    event: '*', // Listen to INSERT and UPDATE
                     schema: 'public',
                     table: 'messages',
                     filter: `receiver_id=eq.${myUserId}`
